@@ -73,4 +73,4 @@
 - APK fdroid debug e build Web release passaram.
 - E2E Android API 35 sem rede: 99d20+99d100 exibiu todos os resultados, botão Skip animation e total final. Uma segunda rolagem iniciou após o pulo.
 - Suíte completa: 287 testes executados. Seis testes em test/_capture_test.dart falharam por diferenças de golden ou timeout de pumpAndSettle. Os artefatos temporários em test/failures/ foram restaurados.
-- Execução dos testes Flutter em Chrome ficou pendente durante a inicialização do navegador e foi interrompida. O teste de caminho de compilação web e o build web release passaram.
+- O build web release foi servido localmente e carregou no Chrome headless, incluindo o elemento flutter-view. A execução dos testes Flutter em Chrome ficou pendente durante a inicialização do runner e foi interrompida. A interação Dice/Skip com redução de movimento no navegador não foi validada.

@@ -383,4 +383,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tarotShowMeaning => 'Afficher la signification de la carte';
+
+  @override
+  String get diceSkipAnimation => 'Passer l’animation';
 }

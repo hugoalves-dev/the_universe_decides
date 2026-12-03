@@ -60,7 +60,15 @@ class _WebDiceRendererState extends State<_WebDiceRenderer> {
       (int viewId) => _frame,
     );
 
-    widget.controller.attachJavaScriptRunner(_runJavaScript);
+    widget.controller.attachJavaScriptRunner(
+      _runJavaScript,
+      resetRenderer: () async {
+        final frameWindow = _frame.contentWindow;
+        if (frameWindow != null) {
+          _frame.src = ui_web.assetManager.getAssetUrl(_diceAssetKey);
+        }
+      },
+    );
   }
 
   @override

@@ -789,6 +789,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show card meaning'**
   String get tarotShowMeaning;
+
+  /// No description provided for @diceSkipAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip animation'**
+  String get diceSkipAnimation;
 }
 
 class _AppLocalizationsDelegate

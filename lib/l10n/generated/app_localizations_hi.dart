@@ -376,4 +376,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get tarotShowMeaning => 'कार्ड का अर्थ दिखाएँ';
+
+  @override
+  String get diceSkipAnimation => 'एनिमेशन छोड़ें';
 }

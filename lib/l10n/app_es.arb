@@ -133,5 +133,6 @@
   "tarotMeaningTitle": "Significado",
   "secureRandomUnavailableNotice": "RANDOM.ORG no disponible y RNG seguro no compatible. Se usa un PRNG local (no es criptográficamente seguro).",
   "tarotAllowReversed": "Permitir cartas invertidas",
-  "tarotShowMeaning": "Mostrar significado de la carta"
+  "tarotShowMeaning": "Mostrar significado de la carta",
+  "diceSkipAnimation": "Saltar animación"
 }

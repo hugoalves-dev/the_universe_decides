@@ -181,7 +181,7 @@ void main() {
     expect(find.text('Renderer unavailable'), findsWidgets);
   });
 
-  testWidgets('timeout reports an error and releases controls', (tester) async {
+  testWidgets('timeout reveals results and releases controls', (tester) async {
     final client = _PendingClient();
     final container = _containerFor(client);
     addTearDown(container.dispose);
@@ -196,10 +196,9 @@ void main() {
 
     final state = container.read(diceRollProvider);
     expect(state.isRolling, isFalse);
-    expect(state.animationError, 'Dice animation timed out.');
+    expect(state.animationError, isNull);
     expect(state.results, [3]);
-    expect(find.text('Dice animation timed out.'), findsWidgets);
-    expect(find.byKey(const Key('dice-total')), findsNothing);
+    expect(find.byKey(const Key('dice-total')), findsOneWidget);
     expect(
       tester
           .widget<InkWell>(
@@ -211,6 +210,38 @@ void main() {
           .onTap,
       isNotNull,
     );
+  });
+
+  testWidgets('offers skip after three seconds and reveals the result', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final client = _PendingClient();
+    final container = _containerFor(client);
+    addTearDown(container.dispose);
+    await _pumpDiceScreen(tester, container);
+
+    final roll = container.read(diceRollProvider.notifier).startRoll();
+    await tester.pump();
+    client.complete('3');
+    await roll;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+
+    expect(find.byKey(const Key('dice-skip-animation')), findsOneWidget);
+    tester
+        .widget<FilledButton>(find.byKey(const Key('dice-skip-animation')))
+        .onPressed!
+        .call();
+    await tester.pump();
+    expect(container.read(diceRollProvider).isRolling, isFalse);
+    expect(container.read(diceRollProvider).total, 3);
+    expect(find.byKey(const Key('dice-total')), findsOneWidget);
   });
 
   group('large rolls (#103)', () {
@@ -423,7 +454,11 @@ Future<void> _pumpDiceScreen(WidgetTester tester, ProviderContainer container) {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: DiceRollScreen(
-            diceWebViewBuilder: (_) => const SizedBox.expand(),
+            diceWebViewBuilder: (controller) {
+              controller.attachJavaScriptRunner((_) async {});
+              unawaited(controller.handleBridgeMessage('{"type":"ready"}'));
+              return const SizedBox.expand();
+            },
           ),
         ),
       ),
@@ -433,7 +468,9 @@ Future<void> _pumpDiceScreen(WidgetTester tester, ProviderContainer container) {
 
 void _expectControlsDisabled(WidgetTester tester) {
   expect(
-    tester.widget<TextField>(find.byKey(const Key('dice-count-custom'))).enabled,
+    tester
+        .widget<TextField>(find.byKey(const Key('dice-count-custom')))
+        .enabled,
     isFalse,
     reason: 'dice count should be disabled while busy',
   );

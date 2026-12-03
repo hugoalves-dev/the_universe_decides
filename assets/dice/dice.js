@@ -448,9 +448,13 @@ const DICE = (function() {
             else {
                 shift_dice_faces(dice, this.requested_values[i], current_values[i]);
             }
+            dice.geometry.computeBoundingSphere();
+            dice.body.position.z = dice.geometry.boundingSphere.radius;
             dice.body.velocity.set(0, 0, 0);
             dice.body.angularVelocity.set(0, 0, 0);
             dice.dice_stopped = true;
+            dice.position.copy(dice.body.position);
+            dice.quaternion.copy(dice.body.quaternion);
         }
 
         this.running = false;

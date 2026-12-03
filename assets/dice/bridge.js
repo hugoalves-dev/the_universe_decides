@@ -12,7 +12,7 @@
         typeof roll.notation !== 'string' || !Array.isArray(roll.results)) {
       return false;
     }
-    var termPattern = /([1-9]\d{0,4})d(4|6|8|10|12|20|100)/g;
+    var termPattern = /([1-9]\d{0,4})d(100|20|12|10|8|6|4)/g;
     var terms = [];
     var match;
     while ((match = termPattern.exec(roll.notation)) !== null) {
@@ -77,9 +77,7 @@
       completionTimer = setTimeout(function () {
         if (activeRequestId !== roll.requestId) return;
         diceBox.finish_roll();
-        activeRequestId = null;
-        activeResults = null;
-        completionTimer = null;
+        completeActiveRoll();
       }, maximumRollDurationMs);
     },
     finish: function (requestId) {

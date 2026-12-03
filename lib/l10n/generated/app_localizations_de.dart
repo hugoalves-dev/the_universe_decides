@@ -386,4 +386,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get tarotShowMeaning => 'Kartenbedeutung anzeigen';
+
+  @override
+  String get diceSkipAnimation => 'Animation überspringen';
 }

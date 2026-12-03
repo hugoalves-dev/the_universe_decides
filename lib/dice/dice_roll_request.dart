@@ -1,5 +1,5 @@
 class DiceRollRequest {
-  static final _termPattern = RegExp(r'([1-9]\d{0,4})d(4|6|8|10|12|20|100)');
+  static final _termPattern = RegExp(r'([1-9]\d{0,4})d(100|20|12|10|8|6|4)');
 
   DiceRollRequest({
     required this.requestId,

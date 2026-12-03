@@ -38,6 +38,9 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
   late final DiceWebViewController _diceWebViewController;
   late final TextEditingController _customCountController;
   Timer? _animationTimer;
+  Timer? _skipButtonTimer;
+  Timer? _rendererRecoveryTimer;
+  String? _skipRequestId;
   Size? _lockedLayoutSize;
   Size? _lockedMediaSize;
 
@@ -55,6 +58,8 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _animationTimer?.cancel();
+    _skipButtonTimer?.cancel();
+    _rendererRecoveryTimer?.cancel();
     _customCountController.dispose();
     super.dispose();
   }
@@ -72,6 +77,9 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
 
   void _completeDiceAnimation(DiceBridgeMessage message) {
     _animationTimer?.cancel();
+    _skipButtonTimer?.cancel();
+    _rendererRecoveryTimer?.cancel();
+    if (mounted) setState(() => _skipRequestId = null);
     final wasActive =
         ref.read(diceRollProvider).activeRequestId == message.requestId;
     ref.read(diceRollProvider.notifier).completeAnimation(message.requestId);
@@ -82,12 +90,15 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
   }
 
   Future<void> _animateRequest(DiceRollRequest request) async {
-    await _diceWebViewController.roll(request);
-    if (!mounted ||
-        ref.read(diceRollProvider).activeRequestId != request.requestId) {
-      return;
-    }
     _animationTimer?.cancel();
+    _skipButtonTimer?.cancel();
+    _skipRequestId = null;
+    _skipButtonTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted &&
+          ref.read(diceRollProvider).activeRequestId == request.requestId) {
+        setState(() => _skipRequestId = request.requestId);
+      }
+    });
     _animationTimer = Timer(_animationTimeout, () async {
       if (!mounted ||
           ref.read(diceRollProvider).activeRequestId != request.requestId) {
@@ -95,8 +106,35 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
       }
       _animationTimer?.cancel();
       _animationTimer = null;
-      ref.read(diceRollProvider.notifier).timeoutAnimation(request.requestId);
-      await _diceWebViewController.finishRoll(request.requestId);
+      _finishRollFromFlutter(request.requestId);
+    });
+    try {
+      await _diceWebViewController.roll(request);
+    } catch (_) {
+      unawaited(_diceWebViewController.recoverRenderer());
+      _finishRollFromFlutter(request.requestId);
+    }
+  }
+
+  void _finishRollFromFlutter(String requestId) {
+    if (!mounted || ref.read(diceRollProvider).activeRequestId != requestId) {
+      return;
+    }
+    _animationTimer?.cancel();
+    _skipButtonTimer?.cancel();
+    setState(() => _skipRequestId = null);
+    ref.read(diceRollProvider.notifier).completeAnimation(requestId);
+    unawaited(
+      _diceWebViewController
+          .finishRoll(requestId)
+          .timeout(const Duration(seconds: 1))
+          .catchError((_) => _diceWebViewController.recoverRenderer()),
+    );
+    _rendererRecoveryTimer?.cancel();
+    _rendererRecoveryTimer = Timer(const Duration(seconds: 1), () {
+      if (mounted && _diceWebViewController.activeRequestId == requestId) {
+        unawaited(_diceWebViewController.recoverRenderer());
+      }
     });
   }
 
@@ -211,8 +249,9 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
                       final presetWidth =
                           (constraints.maxWidth - customWidth - spacing * 5) /
                           _commonDiceCounts.length;
-                      final customSelected =
-                          !_commonDiceCounts.contains(state.diceCount);
+                      final customSelected = !_commonDiceCounts.contains(
+                        state.diceCount,
+                      );
                       return Row(
                         children: [
                           for (final n in _commonDiceCounts) ...[
@@ -252,8 +291,7 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
                                 ) {
                                   if (newValue.text.isEmpty) return newValue;
                                   final value = int.tryParse(newValue.text);
-                                  return value != null &&
-                                          value <= _maxDiceCount
+                                  return value != null && value <= _maxDiceCount
                                       ? newValue
                                       : oldValue;
                                 }),
@@ -357,22 +395,48 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
                   if (fillsHeight)
                     Expanded(
                       child: _DiceAnimationRegion(
-                        child:
-                            widget.diceWebViewBuilder?.call(
-                              _diceWebViewController,
-                            ) ??
-                            DiceWebView(controller: _diceWebViewController),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child:
+                                  widget.diceWebViewBuilder?.call(
+                                    _diceWebViewController,
+                                  ) ??
+                                  DiceWebView(
+                                    controller: _diceWebViewController,
+                                  ),
+                            ),
+                            Positioned(
+                              right: 12,
+                              bottom: 12,
+                              child: _skipAnimationButton(context, l10n, state),
+                            ),
+                          ],
+                        ),
                       ),
                     )
                   else
                     SizedBox(
                       height: 320,
                       child: _DiceAnimationRegion(
-                        child:
-                            widget.diceWebViewBuilder?.call(
-                              _diceWebViewController,
-                            ) ??
-                            DiceWebView(controller: _diceWebViewController),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child:
+                                  widget.diceWebViewBuilder?.call(
+                                    _diceWebViewController,
+                                  ) ??
+                                  DiceWebView(
+                                    controller: _diceWebViewController,
+                                  ),
+                            ),
+                            Positioned(
+                              right: 12,
+                              bottom: 12,
+                              child: _skipAnimationButton(context, l10n, state),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   SizedBox(
@@ -420,6 +484,43 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
           ),
         );
       },
+    );
+  }
+
+  Widget _skipAnimationButton(
+    BuildContext context,
+    AppLocalizations l10n,
+    DiceRollState state,
+  ) {
+    final isVisible =
+        _skipRequestId == state.activeRequestId && state.isRolling;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 240);
+
+    return IgnorePointer(
+      ignoring: !isVisible,
+      child: Semantics(
+        button: true,
+        label: l10n.diceSkipAnimation,
+        excludeSemantics: !isVisible,
+        child: AnimatedOpacity(
+          opacity: isVisible ? 1 : 0,
+          duration: duration,
+          child: AnimatedSlide(
+            offset: isVisible ? Offset.zero : const Offset(0, 1),
+            duration: duration,
+            child: FilledButton.tonalIcon(
+              key: const Key('dice-skip-animation'),
+              onPressed: isVisible
+                  ? () => _finishRollFromFlutter(state.activeRequestId!)
+                  : null,
+              icon: const Icon(Icons.fast_forward),
+              label: Text(l10n.diceSkipAnimation),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

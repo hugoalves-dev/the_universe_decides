@@ -133,5 +133,6 @@
   "tarotMeaningTitle": "Значення",
   "secureRandomUnavailableNotice": "RANDOM.ORG недоступний, захищений RNG не підтримується. Використовується локальний PRNG (не криптографічно захищений).",
   "tarotAllowReversed": "Дозволити перевернуті карти",
-  "tarotShowMeaning": "Показувати значення карти"
+  "tarotShowMeaning": "Показувати значення карти",
+  "diceSkipAnimation": "Пропустити анімацію"
 }

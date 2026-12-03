@@ -378,4 +378,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get tarotShowMeaning => 'Kart anlamını göster';
+
+  @override
+  String get diceSkipAnimation => 'Animasyonu atla';
 }

@@ -39,7 +39,11 @@ class _NativeDiceRendererState extends State<_NativeDiceRenderer> {
         },
       )
       ..loadFlutterAsset('assets/dice/index.html');
-    widget.controller.attachJavaScriptRunner(_webViewController.runJavaScript);
+    widget.controller.attachJavaScriptRunner(
+      _webViewController.runJavaScript,
+      resetRenderer: () =>
+          _webViewController.loadFlutterAsset('assets/dice/index.html'),
+    );
   }
 
   @override

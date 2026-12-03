@@ -382,4 +382,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get tarotShowMeaning => 'Показувати значення карти';
+
+  @override
+  String get diceSkipAnimation => 'Пропустити анімацію';
 }

@@ -1,0 +1,151 @@
+import 'dart:math' as math;
+
+import 'package:vector_math/vector_math.dart' as vm;
+
+/// The 20 triangular faces of an icosahedron over its 12 canonical vertices.
+const d20FaceIndices = <List<int>>[
+  [0, 11, 5],
+  [0, 5, 1],
+  [0, 1, 7],
+  [0, 7, 10],
+  [0, 10, 11],
+  [1, 5, 9],
+  [5, 11, 4],
+  [11, 10, 2],
+  [10, 7, 6],
+  [7, 1, 8],
+  [3, 9, 4],
+  [3, 4, 2],
+  [3, 2, 6],
+  [3, 6, 8],
+  [3, 8, 9],
+  [4, 9, 5],
+  [2, 4, 11],
+  [6, 2, 10],
+  [8, 6, 7],
+  [9, 8, 1],
+];
+
+/// A padded, normalized rectangle assigned to one 1-based die value.
+class DiceAtlasCell {
+  const DiceAtlasCell({
+    required this.column,
+    required this.row,
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  final int column;
+  final int row;
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+}
+
+/// Returns a unique atlas tile for the 1-based [value].
+DiceAtlasCell diceAtlasCellForValue(
+  int value, {
+  required int columns,
+  required int rows,
+  double insetFraction = 0.06,
+}) {
+  if (columns < 1 || rows < 1) {
+    throw ArgumentError('Atlas dimensions must be positive.');
+  }
+  if (insetFraction < 0 || insetFraction >= 0.5) {
+    throw ArgumentError.value(insetFraction, 'insetFraction');
+  }
+  final capacity = columns * rows;
+  if (value < 1 || value > capacity) {
+    throw RangeError.range(value, 1, capacity, 'value');
+  }
+  final column = (value - 1) % columns;
+  final row = (value - 1) ~/ columns;
+  return DiceAtlasCell(
+    column: column,
+    row: row,
+    left: (column + insetFraction) / columns,
+    top: (row + insetFraction) / rows,
+    right: (column + 1 - insetFraction) / columns,
+    bottom: (row + 1 - insetFraction) / rows,
+  );
+}
+
+/// Maps a polygon's vertices into its texture cell with the glyph upright.
+List<vm.Vector2> diceFaceAtlasUvs(
+  List<vm.Vector3> points,
+  vm.Vector3 normal,
+  DiceAtlasCell cell,
+) {
+  var up = vm.Vector3(0, 1, 0);
+  up -= normal * up.dot(normal);
+  if (up.length2 < 1e-6) {
+    up = vm.Vector3(0, 0, -1);
+    up -= normal * up.dot(normal);
+  }
+  if (up.length2 < 1e-6) {
+    up = (points[1] - points[0]) - normal * (points[1] - points[0]).dot(normal);
+  }
+  up.normalize();
+  final right = up.cross(normal)..normalize();
+  final center = vm.Vector3.zero();
+  for (final point in points) {
+    center.add(point);
+  }
+  center.scale(1 / points.length);
+
+  final projected = [
+    for (final point in points)
+      vm.Vector2((point - center).dot(right), (point - center).dot(up)),
+  ];
+  final minX = projected.map((point) => point.x).reduce(math.min);
+  final maxX = projected.map((point) => point.x).reduce(math.max);
+  final minY = projected.map((point) => point.y).reduce(math.min);
+  final maxY = projected.map((point) => point.y).reduce(math.max);
+  if (maxX - minX <= 1e-9 || maxY - minY <= 1e-9) {
+    throw ArgumentError('Face points must span both dimensions of the face.');
+  }
+
+  return [
+    for (final point in projected)
+      vm.Vector2(
+        cell.left + (point.x - minX) / (maxX - minX) * (cell.right - cell.left),
+        cell.top + (maxY - point.y) / (maxY - minY) * (cell.bottom - cell.top),
+      ),
+  ];
+}
+
+/// Computes a unit normal for a polygon face, oriented away from the origin.
+vm.Vector3 diceOutwardFaceNormal(List<vm.Vector3> points) {
+  if (points.length < 3) {
+    throw ArgumentError.value(points.length, 'points.length', 'Must be >= 3.');
+  }
+  final normal = (points[1] - points[0]).cross(points[2] - points[0]);
+  if (normal.length2 == 0) {
+    throw ArgumentError('Face points must not be collinear.');
+  }
+  normal.normalize();
+
+  final center = vm.Vector3.zero();
+  for (final point in points) {
+    center.add(point);
+  }
+  center.scale(1 / points.length);
+  if (normal.dot(center) < 0) normal.negate();
+  return normal;
+}
+
+/// Maps a supported 1-based die value to its printed decimal digits.
+List<int> diceDigitsForValue(int value) {
+  if (value < 1 || value > 20) {
+    throw RangeError.range(value, 1, 20, 'value');
+  }
+  return value
+      .toString()
+      .codeUnits
+      .map((digit) => digit - 0x30)
+      .toList(growable: false);
+}

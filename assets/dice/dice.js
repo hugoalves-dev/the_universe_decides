@@ -437,7 +437,7 @@ const DICE = (function() {
     }
 
     that.dice_box.prototype.finish_roll = function() {
-        if (!this.running || !this.requested_values) return;
+        if (!this.running || !this.requested_values) return false;
 
         var current_values = get_dice_values(this.dices);
         for (var i = 0; i < this.dices.length; ++i) {
@@ -448,9 +448,13 @@ const DICE = (function() {
             else {
                 shift_dice_faces(dice, this.requested_values[i], current_values[i]);
             }
+            dice.geometry.computeBoundingSphere();
+            dice.body.position.z = dice.geometry.boundingSphere.radius;
             dice.body.velocity.set(0, 0, 0);
             dice.body.angularVelocity.set(0, 0, 0);
             dice.dice_stopped = true;
+            dice.position.copy(dice.body.position);
+            dice.quaternion.copy(dice.body.quaternion);
         }
 
         this.running = false;
@@ -458,6 +462,7 @@ const DICE = (function() {
         this.callback = null;
         this.requested_values = null;
         this.renderer.render(this.scene, this.camera);
+        return true;
     }
 
     that.dice_box.prototype.search_dice_by_mouse = function(ev) {

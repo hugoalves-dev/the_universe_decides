@@ -12,7 +12,7 @@
         typeof roll.notation !== 'string' || !Array.isArray(roll.results)) {
       return false;
     }
-    var termPattern = /([1-9]\d{0,4})d(4|6|8|10|12|20|100)/g;
+    var termPattern = /([1-9]\d{0,4})d(100|20|12|10|8|6|4)/g;
     var terms = [];
     var match;
     while ((match = termPattern.exec(roll.notation)) !== null) {
@@ -38,7 +38,20 @@
   var completionTimer = null;
   var maximumRollDurationMs = 10000;
 
-  function completeActiveRoll() {
+  function hasRenderableSurface() {
+    try {
+      var renderer = diceBox.renderer;
+      var canvas = renderer && renderer.domElement;
+      var context = renderer && renderer.getContext && renderer.getContext();
+      return !!(canvas && canvas.width > 0 && canvas.height > 0 &&
+        !(context && context.isContextLost && context.isContextLost()));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function completeActiveRoll(options) {
+    options = options || {};
     if (activeRequestId === null) return;
     var requestId = activeRequestId;
     var results = activeResults;
@@ -48,7 +61,13 @@
       clearTimeout(completionTimer);
       completionTimer = null;
     }
-    emit({ event: 'rollCompleted', requestId: requestId, results: results });
+    emit({
+      event: 'rollCompleted',
+      requestId: requestId,
+      results: results,
+      rendererTimedOut: options.rendererTimedOut === true,
+      rendererUnavailable: options.rendererUnavailable === true,
+    });
   }
 
   window.addEventListener('resize', function () {
@@ -72,20 +91,27 @@
       diceBox.start_throw(function () {
         return roll.results;
       }, function () {
-        completeActiveRoll();
+        completeActiveRoll({ rendererUnavailable: !hasRenderableSurface() });
       });
       completionTimer = setTimeout(function () {
         if (activeRequestId !== roll.requestId) return;
-        diceBox.finish_roll();
-        activeRequestId = null;
-        activeResults = null;
-        completionTimer = null;
+        var frameRendered = false;
+        try {
+          frameRendered = diceBox.finish_roll() !== false && hasRenderableSurface();
+        } catch (_) {}
+        completeActiveRoll({
+          rendererTimedOut: true,
+          rendererUnavailable: !frameRendered,
+        });
       }, maximumRollDurationMs);
     },
     finish: function (requestId) {
       if (requestId !== activeRequestId) return;
-      diceBox.finish_roll();
-      completeActiveRoll();
+      var frameRendered = false;
+      try {
+        frameRendered = diceBox.finish_roll() !== false && hasRenderableSurface();
+      } catch (_) {}
+      completeActiveRoll({ rendererUnavailable: !frameRendered });
     },
     pause: function () { diceBox.pause(); },
     resume: function () { diceBox.resume(); }

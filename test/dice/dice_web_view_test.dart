@@ -3,15 +3,18 @@ import 'package:theuniversedecides/dice/dice_roll_request.dart';
 import 'package:theuniversedecides/dice/dice_web_view.dart';
 
 void main() {
-  test('roll is a no-op before the local bridge is ready', () async {
+  test('roll reports failure before the local bridge is ready', () async {
     final controller = DiceWebViewController();
 
-    await controller.roll(
-      DiceRollRequest(
-        requestId: 'request-42',
-        notation: '2d6',
-        results: [3, 5],
+    await expectLater(
+      controller.roll(
+        DiceRollRequest(
+          requestId: 'request-42',
+          notation: '2d6',
+          results: [3, 5],
+        ),
       ),
+      throwsStateError,
     );
 
     expect(controller.activeRequestId, isNull);
@@ -72,5 +75,30 @@ void main() {
 
     expect(scripts, hasLength(2));
     expect(scripts.last, 'window.DiceBridge.finish("request-42");');
+  });
+
+  test('recovers a silent renderer and accepts the next request', () async {
+    final scripts = <String>[];
+    var resets = 0;
+    final controller = DiceWebViewController()
+      ..attachJavaScriptRunner(
+        (script) async => scripts.add(script),
+        resetRenderer: () async => resets++,
+      );
+
+    await controller.handleBridgeMessage('{"type":"ready"}');
+    await controller.roll(
+      DiceRollRequest(requestId: 'stuck', notation: '1d20', results: [7]),
+    );
+    await controller.recoverRenderer();
+    expect(controller.activeRequestId, isNull);
+    expect(resets, 1);
+
+    await controller.handleBridgeMessage('{"type":"ready"}');
+    await controller.roll(
+      DiceRollRequest(requestId: 'next', notation: '1d100', results: [100]),
+    );
+    expect(controller.activeRequestId, 'next');
+    expect(scripts.last, contains('"requestId":"next"'));
   });
 }

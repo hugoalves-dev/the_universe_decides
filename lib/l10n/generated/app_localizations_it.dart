@@ -383,4 +383,20 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get tarotShowMeaning => 'Mostra il significato della carta';
+
+  @override
+  String get diceSkipAnimation => 'Salta animazione';
+
+  @override
+  String dicePreviewCount(int shown, int total) {
+    return 'Anteprima dei dadi: $shown di $total';
+  }
+
+  @override
+  String get diceAnimationUnavailable =>
+      'Animazione 3D non disponibile. È mostrata un’anteprima statica; i risultati completi sono qui sotto.';
+
+  @override
+  String get diceAnimationTimeout =>
+      'L’animazione 3D ha impiegato troppo tempo. È mostrata un’anteprima statica; i risultati completi sono qui sotto.';
 }

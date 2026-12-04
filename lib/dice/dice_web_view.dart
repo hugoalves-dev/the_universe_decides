@@ -14,14 +14,16 @@ class DiceWebViewController {
 
   final DiceRollCompleted? onRollCompleted;
   Future<void> Function(String script)? _runJavaScript;
+  Future<void> Function()? _resetRenderer;
   String? _activeRequestId;
   bool _isReady = false;
 
   String? get activeRequestId => _activeRequestId;
+  bool get isReady => _isReady && _runJavaScript != null;
 
   Future<void> roll(DiceRollRequest request) async {
-    if (!_isReady || _runJavaScript == null) {
-      return;
+    if (!isReady) {
+      throw StateError('Dice renderer is not ready');
     }
 
     _activeRequestId = request.requestId;
@@ -59,8 +61,18 @@ class DiceWebViewController {
     onRollCompleted?.call(message);
   }
 
-  void attachJavaScriptRunner(Future<void> Function(String script) runner) {
+  void attachJavaScriptRunner(
+    Future<void> Function(String script) runner, {
+    Future<void> Function()? resetRenderer,
+  }) {
     _runJavaScript = runner;
+    _resetRenderer = resetRenderer;
+  }
+
+  Future<void> recoverRenderer() async {
+    _activeRequestId = null;
+    _isReady = false;
+    await _resetRenderer?.call();
   }
 
   Future<void> _runBridgeMethod(String method) async {

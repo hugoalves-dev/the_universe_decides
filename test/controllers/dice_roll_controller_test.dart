@@ -74,6 +74,8 @@ void main() {
       expect(state.isRolling, isFalse);
       expect(state.activeRequestId, isNull);
       expect(state.animationError, isNotNull);
+      expect(state.animationUnavailable, isTrue);
+      expect(state.animationTimedOut, isTrue);
       expect(state.results, [3]);
     });
 
@@ -90,6 +92,7 @@ void main() {
       expect(state.isRolling, isFalse);
       expect(state.activeRequestId, isNull);
       expect(state.animationError, 'Renderer unavailable');
+      expect(state.animationUnavailable, isTrue);
       expect(state.rollRequest!.results, [3]);
       expect(state.total, 3);
     });

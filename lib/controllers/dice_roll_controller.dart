@@ -20,6 +20,8 @@ class DiceRollState {
     this.isRolling = false,
     this.activeRequestId,
     this.animationError,
+    this.animationUnavailable = false,
+    this.animationTimedOut = false,
     this.results = const [],
     this.rollRequest,
   });
@@ -31,6 +33,8 @@ class DiceRollState {
   final bool isRolling;
   final String? activeRequestId;
   final String? animationError;
+  final bool animationUnavailable;
+  final bool animationTimedOut;
   final List<int> results;
   final DiceRollRequest? rollRequest;
 
@@ -47,6 +51,8 @@ class DiceRollState {
     bool? isRolling,
     Object? activeRequestId = _unset,
     Object? animationError = _unset,
+    bool? animationUnavailable,
+    bool? animationTimedOut,
     List<int>? results,
     Object? rollRequest = _unset,
   }) {
@@ -62,6 +68,8 @@ class DiceRollState {
       animationError: identical(animationError, _unset)
           ? this.animationError
           : animationError as String?,
+      animationUnavailable: animationUnavailable ?? this.animationUnavailable,
+      animationTimedOut: animationTimedOut ?? this.animationTimedOut,
       results: results ?? this.results,
       rollRequest: identical(rollRequest, _unset)
           ? this.rollRequest
@@ -86,10 +94,7 @@ class DiceRollController extends Notifier<DiceRollState> {
   }
 
   void setSelectedSides(int value) {
-    state = state.copyWith(
-      selectedSides: value,
-      selectedDiceSides: {value},
-    );
+    state = state.copyWith(selectedSides: value, selectedDiceSides: {value});
   }
 
   void toggleSelectedSides(int value) {
@@ -112,7 +117,14 @@ class DiceRollController extends Notifier<DiceRollState> {
 
     final diceCount = state.diceCount;
     final selectedSides = state.selectedDiceSides.toList()..sort();
-    state = state.copyWith(isFetching: true, animationError: null);
+    state = state.copyWith(
+      isFetching: true,
+      animationError: null,
+      animationUnavailable: false,
+      animationTimedOut: false,
+      results: const [],
+      rollRequest: null,
+    );
 
     try {
       final resultsBySides = await Future.wait(
@@ -138,6 +150,8 @@ class DiceRollController extends Notifier<DiceRollState> {
         isFetching: false,
         isRolling: true,
         activeRequestId: requestId,
+        animationUnavailable: false,
+        animationTimedOut: false,
         results: results,
         rollRequest: request,
       );
@@ -145,6 +159,8 @@ class DiceRollController extends Notifier<DiceRollState> {
       state = state.copyWith(
         isFetching: false,
         animationError: 'Unable to fetch dice values.',
+        animationUnavailable: false,
+        animationTimedOut: false,
       );
     }
   }
@@ -156,10 +172,16 @@ class DiceRollController extends Notifier<DiceRollState> {
     if (!_isActiveRequest(requestId)) {
       return;
     }
-    state = state.copyWith(isRolling: false, activeRequestId: null);
+    state = state.copyWith(
+      isRolling: false,
+      activeRequestId: null,
+      animationError: null,
+      animationUnavailable: false,
+      animationTimedOut: false,
+    );
   }
 
-  void failAnimation(String requestId, String error) {
+  void failAnimation(String requestId, String error, {bool timedOut = false}) {
     if (!_isActiveRequest(requestId)) {
       return;
     }
@@ -167,11 +189,13 @@ class DiceRollController extends Notifier<DiceRollState> {
       isRolling: false,
       activeRequestId: null,
       animationError: error,
+      animationUnavailable: true,
+      animationTimedOut: timedOut,
     );
   }
 
   void timeoutAnimation(String requestId) {
-    failAnimation(requestId, 'Dice animation timed out.');
+    failAnimation(requestId, 'Dice animation timed out.', timedOut: true);
   }
 
   bool _isActiveRequest(String requestId) {

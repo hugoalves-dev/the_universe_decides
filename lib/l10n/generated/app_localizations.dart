@@ -789,6 +789,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show card meaning'**
   String get tarotShowMeaning;
+
+  /// No description provided for @diceSkipAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip animation'**
+  String get diceSkipAnimation;
+
+  /// No description provided for @dicePreviewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Dice preview: {shown} of {total}'**
+  String dicePreviewCount(int shown, int total);
+
+  /// No description provided for @diceAnimationUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'3D animation unavailable. A static preview is shown; full results are below.'**
+  String get diceAnimationUnavailable;
+
+  /// No description provided for @diceAnimationTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The 3D animation took too long. A static preview is shown; full results are below.'**
+  String get diceAnimationTimeout;
 }
 
 class _AppLocalizationsDelegate

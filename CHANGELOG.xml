@@ -1,44 +1,35 @@
 <en-US>
-- Each List Draw option now has a weight: an option set to ×2 is twice as likely to be chosen as one set to ×1.
-- The wheel draws each slice proportional to its weight, so no more duplicating options to change the odds.
+- Large rolls now show a clearly labeled preview of up to 10 dice. All results remain in the total and details, and a static sample appears if 3D rendering cannot finish.
 </en-US>
 
 <pt-BR>
-- Cada opção do Sorteio de Lista agora tem um peso: uma opção com ×2 tem o dobro de chance de ser escolhida que uma com ×1.
-- A roleta desenha cada fatia proporcional ao seu peso, sem precisar duplicar opções para mudar as chances.
+- Rolagens grandes agora mostram uma prévia identificada de até 10 dados. Todos os resultados continuam na soma e nos detalhes, e uma amostra estática aparece se a renderização 3D não terminar.
 </pt-BR>
 
 <es-ES>
-- Cada opción del Sorteo de Lista ahora tiene un peso: una opción con ×2 tiene el doble de probabilidad de salir que una con ×1.
-- La ruleta dibuja cada porción proporcional a su peso, sin duplicar opciones para cambiar las probabilidades.
+- Las tiradas grandes muestran una vista previa claramente identificada de hasta 10 dados. Todos los resultados siguen en la suma y los detalles, y aparece una muestra estática si la animación 3D no termina.
 </es-ES>
 
 <de>
-- Jede Option der Listenauslosung hat jetzt eine Gewichtung: Eine Option mit ×2 wird doppelt so oft gewählt wie eine mit ×1.
-- Das Rad zeichnet jedes Segment proportional zu seiner Gewichtung – Optionen müssen nicht mehr dupliziert werden.
+- Bei großen Würfen wird eine klar gekennzeichnete Vorschau mit bis zu 10 Würfeln angezeigt. Alle Ergebnisse bleiben in Summe und Details erhalten; wenn die 3D-Animation nicht endet, erscheint eine statische Vorschau.
 </de>
 
 <fr-FR>
-- Chaque option du Tirage de liste a désormais un poids : une option à ×2 a deux fois plus de chances d’être choisie qu’une option à ×1.
-- La roue dessine chaque part proportionnellement à son poids, plus besoin de dupliquer des options pour changer les chances.
+- Les grands lancers affichent un aperçu clairement indiqué de 10 dés au maximum. Tous les résultats restent dans le total et les détails ; si l’aperçu 3D échoue, un aperçu statique apparaît.
 </fr-FR>
 
 <hi>
-- सूची ड्रॉ के हर विकल्प का अब एक भार है: ×2 वाला विकल्प ×1 वाले की तुलना में दोगुनी बार चुना जाता है।
-- चक्र हर हिस्से को उसके भार के अनुपात में बनाता है, अब संभावना बदलने के लिए विकल्प दोहराने की ज़रूरत नहीं।
+- बड़े रोल में अधिकतम 10 पासों का स्पष्ट पूर्वावलोकन दिखता है। सभी परिणाम कुल और विवरण में बने रहते हैं; 3D ऐनिमेशन पूरा न होने पर स्थिर पूर्वावलोकन दिखता है।
 </hi>
 
 <it>
-- Ogni opzione dell’Estrazione da lista ora ha un peso: un’opzione con ×2 ha il doppio delle probabilità di una con ×1.
-- La ruota disegna ogni spicchio in proporzione al suo peso, senza più duplicare le opzioni per cambiare le probabilità.
+- I lanci grandi mostrano un anteprima chiaramente indicata di massimo 10 dadi. Tutti i risultati restano nel totale e nei dettagli; se la visualizzazione 3D non termina, appare un anteprima statica.
 </it>
 
 <tr>
-- Liste çekilişindeki her seçeneğin artık bir ağırlığı var: ×2 olan bir seçenek, ×1 olana göre iki kat daha sık seçilir.
-- Çark her dilimi ağırlığıyla orantılı çizer; olasılıkları değiştirmek için seçenekleri çoğaltmaya gerek yok.
+- Büyük atışlarda en fazla 10 zar açıkça etiketlenmiş bir önizlemede gösterilir. Tüm sonuçlar toplamda ve ayrıntılarda kalır; 3D animasyon tamamlanmazsa statik bir önizleme gösterilir.
 </tr>
 
 <uk>
-- Кожен варіант жеребкування зі списку тепер має вагу: варіант із ×2 обирається вдвічі частіше, ніж із ×1.
-- Колесо малює кожен сектор пропорційно до його ваги, тож більше не треба дублювати варіанти, щоб змінити шанси.
+- Для великих кидків показується чітко позначений перегляд до 10 кубиків. Усі результати залишаються в сумі та деталях; якщо 3D-анімація не завершується, показується статичний перегляд.
 </uk>

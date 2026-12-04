@@ -376,4 +376,20 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get tarotShowMeaning => 'कार्ड का अर्थ दिखाएँ';
+
+  @override
+  String get diceSkipAnimation => 'एनिमेशन छोड़ें';
+
+  @override
+  String dicePreviewCount(int shown, int total) {
+    return 'पासों का पूर्वावलोकन: $total में से $shown';
+  }
+
+  @override
+  String get diceAnimationUnavailable =>
+      '3D ऐनिमेशन उपलब्ध नहीं है। स्थिर पूर्वावलोकन दिख रहा है; पूरे परिणाम नीचे हैं।';
+
+  @override
+  String get diceAnimationTimeout =>
+      '3D ऐनिमेशन में बहुत समय लगा। स्थिर पूर्वावलोकन दिख रहा है; पूरे परिणाम नीचे हैं।';
 }

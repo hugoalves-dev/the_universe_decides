@@ -38,6 +38,9 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
   late final DiceWebViewController _diceWebViewController;
   late final TextEditingController _customCountController;
   Timer? _animationTimer;
+  Timer? _skipButtonTimer;
+  Timer? _rendererRecoveryTimer;
+  String? _skipRequestId;
   Size? _lockedLayoutSize;
   Size? _lockedMediaSize;
 
@@ -55,6 +58,8 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _animationTimer?.cancel();
+    _skipButtonTimer?.cancel();
+    _rendererRecoveryTimer?.cancel();
     _customCountController.dispose();
     super.dispose();
   }
@@ -72,9 +77,24 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
 
   void _completeDiceAnimation(DiceBridgeMessage message) {
     _animationTimer?.cancel();
+    _skipButtonTimer?.cancel();
+    _rendererRecoveryTimer?.cancel();
+    if (mounted) setState(() => _skipRequestId = null);
     final wasActive =
         ref.read(diceRollProvider).activeRequestId == message.requestId;
-    ref.read(diceRollProvider.notifier).completeAnimation(message.requestId);
+    final controller = ref.read(diceRollProvider.notifier);
+    if (message.rendererUnavailable) {
+      controller.failAnimation(
+        message.requestId,
+        message.rendererTimedOut
+            ? 'Dice renderer timed out.'
+            : 'Dice renderer unavailable.',
+        timedOut: message.rendererTimedOut,
+      );
+      unawaited(_diceWebViewController.recoverRenderer());
+    } else {
+      controller.completeAnimation(message.requestId);
+    }
     if (wasActive) {
       HapticFeedback.mediumImpact();
       ref.read(soundEffectsProvider.notifier).playDecision();
@@ -82,12 +102,15 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
   }
 
   Future<void> _animateRequest(DiceRollRequest request) async {
-    await _diceWebViewController.roll(request);
-    if (!mounted ||
-        ref.read(diceRollProvider).activeRequestId != request.requestId) {
-      return;
-    }
     _animationTimer?.cancel();
+    _skipButtonTimer?.cancel();
+    _skipRequestId = null;
+    _skipButtonTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted &&
+          ref.read(diceRollProvider).activeRequestId == request.requestId) {
+        setState(() => _skipRequestId = request.requestId);
+      }
+    });
     _animationTimer = Timer(_animationTimeout, () async {
       if (!mounted ||
           ref.read(diceRollProvider).activeRequestId != request.requestId) {
@@ -95,8 +118,54 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
       }
       _animationTimer?.cancel();
       _animationTimer = null;
-      ref.read(diceRollProvider.notifier).timeoutAnimation(request.requestId);
-      await _diceWebViewController.finishRoll(request.requestId);
+      _finishRollFromFlutter(
+        request.requestId,
+        rendererUnavailable: true,
+        rendererTimedOut: true,
+      );
+    });
+    try {
+      await _diceWebViewController.roll(request);
+    } catch (_) {
+      unawaited(_diceWebViewController.recoverRenderer());
+      _finishRollFromFlutter(request.requestId, rendererUnavailable: true);
+    }
+  }
+
+  void _finishRollFromFlutter(
+    String requestId, {
+    bool rendererUnavailable = false,
+    bool rendererTimedOut = false,
+  }) {
+    if (!mounted || ref.read(diceRollProvider).activeRequestId != requestId) {
+      return;
+    }
+    _animationTimer?.cancel();
+    _skipButtonTimer?.cancel();
+    setState(() => _skipRequestId = null);
+    final controller = ref.read(diceRollProvider.notifier);
+    if (rendererUnavailable) {
+      controller.failAnimation(
+        requestId,
+        rendererTimedOut
+            ? 'Dice renderer timed out.'
+            : 'Dice renderer unavailable.',
+        timedOut: rendererTimedOut,
+      );
+    } else {
+      controller.completeAnimation(requestId);
+    }
+    unawaited(
+      _diceWebViewController
+          .finishRoll(requestId)
+          .timeout(const Duration(seconds: 1))
+          .catchError((_) => _diceWebViewController.recoverRenderer()),
+    );
+    _rendererRecoveryTimer?.cancel();
+    _rendererRecoveryTimer = Timer(const Duration(seconds: 1), () {
+      if (mounted && _diceWebViewController.activeRequestId == requestId) {
+        unawaited(_diceWebViewController.recoverRenderer());
+      }
     });
   }
 
@@ -140,8 +209,7 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
     final state = ref.watch(diceRollProvider);
     final controller = ref.read(diceRollProvider.notifier);
     final isBusy = state.isBusy;
-    final hasSettledResult =
-        !isBusy && state.animationError == null && state.results.isNotEmpty;
+    final hasSettledResult = !isBusy && state.results.isNotEmpty;
 
     ref.listen<DiceRollState>(diceRollProvider, (previous, next) {
       final previousRequestId = previous?.rollRequest?.requestId;
@@ -152,13 +220,14 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
         _animateRequest(request);
       }
       if (next.animationError != null &&
-          next.animationError != previous?.animationError) {
+          next.animationError != previous?.animationError &&
+          !next.animationUnavailable) {
         _showAnimationError(next.animationError!);
       }
-      // Record only rolls that the renderer reported as settled.
+      // The fetched results remain valid even if the renderer cannot animate.
       if ((previous?.isRolling ?? false) &&
           !next.isRolling &&
-          next.animationError == null &&
+          (next.animationError == null || next.animationUnavailable) &&
           next.results.isNotEmpty) {
         _recordHistory(l10n, next);
       }
@@ -211,8 +280,9 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
                       final presetWidth =
                           (constraints.maxWidth - customWidth - spacing * 5) /
                           _commonDiceCounts.length;
-                      final customSelected =
-                          !_commonDiceCounts.contains(state.diceCount);
+                      final customSelected = !_commonDiceCounts.contains(
+                        state.diceCount,
+                      );
                       return Row(
                         children: [
                           for (final n in _commonDiceCounts) ...[
@@ -252,8 +322,7 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
                                 ) {
                                   if (newValue.text.isEmpty) return newValue;
                                   final value = int.tryParse(newValue.text);
-                                  return value != null &&
-                                          value <= _maxDiceCount
+                                  return value != null && value <= _maxDiceCount
                                       ? newValue
                                       : oldValue;
                                 }),
@@ -354,25 +423,55 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
               stage: Column(
                 mainAxisSize: fillsHeight ? MainAxisSize.max : MainAxisSize.min,
                 children: [
+                  if (state.rollRequest?.usesAnimationPreview == true)
+                    _animationPreviewBadge(l10n, state),
                   if (fillsHeight)
                     Expanded(
                       child: _DiceAnimationRegion(
-                        child:
-                            widget.diceWebViewBuilder?.call(
-                              _diceWebViewController,
-                            ) ??
-                            DiceWebView(controller: _diceWebViewController),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child:
+                                  widget.diceWebViewBuilder?.call(
+                                    _diceWebViewController,
+                                  ) ??
+                                  DiceWebView(
+                                    controller: _diceWebViewController,
+                                  ),
+                            ),
+                            _staticAnimationPreview(state),
+                            Positioned(
+                              right: 12,
+                              bottom: 12,
+                              child: _skipAnimationButton(context, l10n, state),
+                            ),
+                          ],
+                        ),
                       ),
                     )
                   else
                     SizedBox(
                       height: 320,
                       child: _DiceAnimationRegion(
-                        child:
-                            widget.diceWebViewBuilder?.call(
-                              _diceWebViewController,
-                            ) ??
-                            DiceWebView(controller: _diceWebViewController),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child:
+                                  widget.diceWebViewBuilder?.call(
+                                    _diceWebViewController,
+                                  ) ??
+                                  DiceWebView(
+                                    controller: _diceWebViewController,
+                                  ),
+                            ),
+                            _staticAnimationPreview(state),
+                            Positioned(
+                              right: 12,
+                              bottom: 12,
+                              child: _skipAnimationButton(context, l10n, state),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   SizedBox(
@@ -403,7 +502,40 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (state.animationError != null) ...[
+                  if (state.animationUnavailable) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      key: const Key('dice-animation-unavailable'),
+                      liveRegion: true,
+                      label: state.animationTimedOut
+                          ? l10n.diceAnimationTimeout
+                          : l10n.diceAnimationUnavailable,
+                      excludeSemantics: true,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: AppColors.whiteMuted,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              state.animationTimedOut
+                                  ? l10n.diceAnimationTimeout
+                                  : l10n.diceAnimationUnavailable,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.whiteMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (state.animationError != null) ...[
                     const SizedBox(height: 12),
                     Text(
                       state.animationError!,
@@ -420,6 +552,101 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
           ),
         );
       },
+    );
+  }
+
+  Widget _skipAnimationButton(
+    BuildContext context,
+    AppLocalizations l10n,
+    DiceRollState state,
+  ) {
+    final isVisible =
+        _skipRequestId == state.activeRequestId && state.isRolling;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 240);
+
+    return IgnorePointer(
+      ignoring: !isVisible,
+      child: Semantics(
+        button: true,
+        label: l10n.diceSkipAnimation,
+        excludeSemantics: !isVisible,
+        child: AnimatedOpacity(
+          opacity: isVisible ? 1 : 0,
+          duration: duration,
+          child: AnimatedSlide(
+            offset: isVisible ? Offset.zero : const Offset(0, 1),
+            duration: duration,
+            child: FilledButton.tonalIcon(
+              key: const Key('dice-skip-animation'),
+              onPressed: isVisible
+                  ? () => _finishRollFromFlutter(state.activeRequestId!)
+                  : null,
+              icon: const Icon(Icons.fast_forward),
+              label: Text(l10n.diceSkipAnimation),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _animationPreviewBadge(AppLocalizations l10n, DiceRollState state) {
+    final request = state.rollRequest;
+    if (request == null || !request.usesAnimationPreview) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          key: const Key('dice-animation-preview'),
+          label: l10n.dicePreviewCount(
+            request.animationDiceCount,
+            request.totalDiceCount,
+          ),
+          excludeSemantics: true,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColors.whiteMuted.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Text(
+                l10n.dicePreviewCount(
+                  request.animationDiceCount,
+                  request.totalDiceCount,
+                ),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.whiteMuted,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _staticAnimationPreview(DiceRollState state) {
+    final request = state.rollRequest;
+    if (!state.animationUnavailable || request == null) {
+      return const SizedBox.shrink();
+    }
+    final sample = request.animationSample;
+    return Positioned.fill(
+      child: _DiceStaticAnimationPreview(
+        results: sample.results,
+        sides: sample.sides,
+      ),
     );
   }
 }
@@ -609,6 +836,78 @@ class _DiceAnimationRegion extends StatelessWidget {
           ),
           Positioned.fill(child: child),
         ],
+      ),
+    );
+  }
+}
+
+class _DiceStaticAnimationPreview extends StatelessWidget {
+  const _DiceStaticAnimationPreview({
+    required this.results,
+    required this.sides,
+  });
+
+  final List<int> results;
+  final List<int> sides;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      key: const Key('dice-static-animation-preview'),
+      color: const Color(0xCC100B1D),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var index = 0; index < results.length; index++)
+                Semantics(
+                  label: 'd${sides[index]}: ${results[index]}',
+                  excludeSemantics: true,
+                  child: Container(
+                    key: Key('dice-static-preview-value-$index'),
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4B2F8C),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.gold1.withValues(alpha: 0.8),
+                      ),
+                      boxShadow: const [
+                        BoxShadow(color: AppColors.ritualGlow, blurRadius: 14),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'd${sides[index]}',
+                          style: const TextStyle(
+                            color: AppColors.whiteMuted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          results[index].toString(),
+                          style: const TextStyle(
+                            color: AppColors.gold1,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

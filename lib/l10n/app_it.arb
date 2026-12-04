@@ -133,5 +133,15 @@
   "tarotMeaningTitle": "Significato",
   "secureRandomUnavailableNotice": "RANDOM.ORG non disponibile e RNG sicuro non supportato. Uso di un PRNG locale (non sicuro a livello crittografico).",
   "tarotAllowReversed": "Consenti carte rovesciate",
-  "tarotShowMeaning": "Mostra il significato della carta"
+  "tarotShowMeaning": "Mostra il significato della carta",
+  "diceSkipAnimation": "Salta animazione",
+  "dicePreviewCount": "Anteprima dei dadi: {shown} di {total}",
+  "@dicePreviewCount": {
+    "placeholders": {
+      "shown": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "diceAnimationUnavailable": "Animazione 3D non disponibile. È mostrata un’anteprima statica; i risultati completi sono qui sotto.",
+  "diceAnimationTimeout": "L’animazione 3D ha impiegato troppo tempo. È mostrata un’anteprima statica; i risultati completi sono qui sotto."
 }

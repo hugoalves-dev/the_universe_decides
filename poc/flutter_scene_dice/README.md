@@ -2,10 +2,11 @@
 
 This standalone Flutter app tests flutter_scene rendering with the
 flutter_scene_rapier rigid-body backend. It renders d6 and d20 meshes with
-seven-segment numerals built into their face geometry,
+purple textured faces and gold numerals inspired by the production WebView,
 lets you drop 1–20 dice into a shared physics world, reads the top face after
-the dice settle, and shows an FPS counter. The numerals stay attached to their
-faces throughout the roll and match the values in the result summary.
+the dice settle, and shows an FPS counter. Each face uses a generated texture
+atlas and a glossy material; its number stays attached and matches the result
+summary throughout the roll.
 
 Results use Dart's local secure random source in this prototype. They are not
 requested from RANDOM.ORG and are not suitable as a replacement for the main

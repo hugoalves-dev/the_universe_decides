@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' hide BoxShape;
@@ -51,6 +52,7 @@ class _DiceScenePageState extends State<DiceScenePage> {
   final _random = Random.secure();
   final _scene = Scene();
   final _dice = <_Die>[];
+  final _diceAtlases = <DieKind, Texture2D>{};
   Timer? _rollDeadline;
   PhysicsWorld? _world;
   DieKind _kind = DieKind.d6;
@@ -74,6 +76,10 @@ class _DiceScenePageState extends State<DiceScenePage> {
       Scene.initializeStaticResources(),
       RapierWorld.ensureInitialized(),
     ]);
+    if (!mounted) return;
+    for (final kind in DieKind.values) {
+      _diceAtlases[kind] = await _createDiceAtlas(kind);
+    }
     if (!mounted) return;
     _world = PhysicsWorld(RapierWorld(gravity: vm.Vector3(0, -9.81, 0)));
     _scene.root.addComponent(_world!);
@@ -115,8 +121,7 @@ class _DiceScenePageState extends State<DiceScenePage> {
     final columns = min(_count, 5);
     final rows = (_count / columns).ceil();
     final faces = _kind == DieKind.d6 ? _cubeFaces() : _icosahedronFaces();
-    final mesh = _dieMesh(faces);
-    final labelMesh = _dieLabelsMesh(faces);
+    final mesh = _dieMesh(faces, _kind, _diceAtlases[_kind]!);
     final radius = _kind == DieKind.d6 ? 0.5 : 0.62;
     final hullPoints = _kind == DieKind.d6
         ? null
@@ -168,7 +173,6 @@ class _DiceScenePageState extends State<DiceScenePage> {
                 ),
               ),
             );
-      node.add(Node(name: 'face-labels', mesh: labelMesh));
       _scene.add(node);
       _dice.add(_Die(node, body, faces));
     }
@@ -358,161 +362,203 @@ class _DiceScenePageState extends State<DiceScenePage> {
     );
   }
 
-  Mesh _dieMesh(List<_Face> faces) {
+  Mesh _dieMesh(List<_Face> faces, DieKind kind, Texture2D texture) {
     final faceBuilder = GeometryBuilder(deduplicate: false);
+    final columns = kind == DieKind.d6 ? 3 : 5;
+    final rows = kind == DieKind.d6 ? 2 : 4;
     for (final face in faces) {
-      final faceColor = _faceColors[(face.value - 1) % _faceColors.length];
-      final first = _vertex(
-        faceBuilder,
-        face.points[0],
-        face.normal,
-        faceColor,
+      final cell = diceAtlasCellForValue(
+        face.value,
+        columns: columns,
+        rows: rows,
       );
+      final uvs = diceFaceAtlasUvs(face.points, face.normal, cell);
+      final first = _vertex(faceBuilder, face.points[0], face.normal, uvs[0]);
       for (var i = 1; i < face.points.length - 1; i++) {
         final second = _vertex(
           faceBuilder,
           face.points[i],
           face.normal,
-          faceColor,
+          uvs[i],
         );
         final third = _vertex(
           faceBuilder,
           face.points[i + 1],
           face.normal,
-          faceColor,
+          uvs[i + 1],
         );
         faceBuilder.addTriangle(first, second, third);
       }
     }
     return Mesh(
       faceBuilder.build(),
-      PhysicallyBasedMaterial()..vertexColorWeight = 1,
+      PhysicallyBasedMaterial()
+        ..baseColorTexture = texture
+        ..baseColorFactor = vm.Vector4.all(1)
+        ..vertexColorWeight = 0
+        ..metallicFactor = 0.08
+        ..roughnessFactor = 0.38
+        ..specular = 0.72
+        ..specularColor = vm.Vector4(0.62, 0.53, 0.8, 1),
     );
-  }
-
-  Mesh _dieLabelsMesh(List<_Face> faces) {
-    final labelBuilder = GeometryBuilder(deduplicate: false);
-    for (final face in faces) {
-      _addFaceLabel(labelBuilder, face);
-    }
-    return Mesh(
-      labelBuilder.build(),
-      UnlitMaterial()
-        ..baseColorFactor = vm.Vector4(0.96, 0.9, 1, 1)
-        ..vertexColorWeight = 0,
-    );
-  }
-
-  void _addFaceLabel(GeometryBuilder builder, _Face face) {
-    final frame = _faceFrame(face);
-    final digits = diceDigitsForValue(face.value);
-    final widthPerDigit = 0.62;
-    final gap = 0.12;
-    final labelWidthFactor =
-        digits.length * widthPerDigit + (digits.length - 1) * gap;
-    final glyphHeight = min(
-      frame.height * 0.6,
-      frame.width * 0.84 / labelWidthFactor,
-    );
-    final digitWidth = glyphHeight * widthPerDigit;
-    final digitGap = glyphHeight * gap;
-    final startX =
-        -(digits.length * digitWidth + (digits.length - 1) * digitGap) / 2;
-    final stroke = glyphHeight * 0.12;
-    final halfDigitWidth = digitWidth / 2;
-    final rightX = halfDigitWidth - stroke / 2;
-    final horizontalWidth = digitWidth - stroke * 1.2;
-    final verticalHeight = glyphHeight * 0.5 - stroke;
-    final definitions = <(double, double, double, double)>[
-      (0, glyphHeight * 0.5 - stroke / 2, horizontalWidth, stroke),
-      (rightX, glyphHeight * 0.25, stroke, verticalHeight),
-      (rightX, -glyphHeight * 0.25, stroke, verticalHeight),
-      (0, -glyphHeight * 0.5 + stroke / 2, horizontalWidth, stroke),
-      (-rightX, -glyphHeight * 0.25, stroke, verticalHeight),
-      (-rightX, glyphHeight * 0.25, stroke, verticalHeight),
-      (0, 0, horizontalWidth, stroke),
-    ];
-    for (var index = 0; index < digits.length; index++) {
-      final digitCenterX =
-          startX + digitWidth / 2 + index * (digitWidth + digitGap);
-      for (final segment in diceSegmentsForDigit(digits[index])) {
-        final (x, y, width, height) = definitions[segment];
-        _addLabelQuad(builder, frame, digitCenterX + x, y, width, height);
-      }
-    }
-  }
-
-  _FaceFrame _faceFrame(_Face face) {
-    var up = vm.Vector3(0, 1, 0);
-    up -= face.normal * up.dot(face.normal);
-    if (up.length2 < 1e-6) {
-      up = vm.Vector3(0, 0, -1);
-      up -= face.normal * up.dot(face.normal);
-    }
-    up.normalize();
-    final right = _cross(up, face.normal)..normalize();
-    final center = _average(face.points);
-    final x = [for (final point in face.points) (point - center).dot(right)];
-    final y = [for (final point in face.points) (point - center).dot(up)];
-    return _FaceFrame(
-      center: center,
-      right: right,
-      up: up,
-      normal: face.normal,
-      width: x.reduce(max) - x.reduce(min),
-      height: y.reduce(max) - y.reduce(min),
-    );
-  }
-
-  void _addLabelQuad(
-    GeometryBuilder builder,
-    _FaceFrame frame,
-    double centerX,
-    double centerY,
-    double width,
-    double height,
-  ) {
-    const surfaceOffset = 0.015;
-    final center =
-        frame.center +
-        frame.right * centerX +
-        frame.up * centerY +
-        frame.normal * surfaceOffset;
-    final halfWidth = width / 2;
-    final halfHeight = height / 2;
-    final bottomLeft = center - frame.right * halfWidth - frame.up * halfHeight;
-    final bottomRight =
-        center + frame.right * halfWidth - frame.up * halfHeight;
-    final topRight = center + frame.right * halfWidth + frame.up * halfHeight;
-    final topLeft = center - frame.right * halfWidth + frame.up * halfHeight;
-    final a = _labelVertex(builder, bottomLeft, frame.normal);
-    final b = _labelVertex(builder, bottomRight, frame.normal);
-    final c = _labelVertex(builder, topRight, frame.normal);
-    final d = _labelVertex(builder, topLeft, frame.normal);
-    builder
-      ..addTriangle(a, b, c)
-      ..addTriangle(a, c, d);
   }
 
   int _vertex(
     GeometryBuilder builder,
     vm.Vector3 point,
     vm.Vector3 normal,
-    vm.Vector4 color,
+    vm.Vector2 uv,
   ) {
     builder
       ..normal(normal)
-      ..color(color);
+      ..texCoord(uv);
     return builder.addVertex(point);
   }
 
-  int _labelVertex(
-    GeometryBuilder builder,
-    vm.Vector3 point,
-    vm.Vector3 normal,
-  ) {
-    builder.normal(normal);
-    return builder.addVertex(point);
+  Future<Texture2D> _createDiceAtlas(DieKind kind) async {
+    const cellSize = 256;
+    final columns = kind == DieKind.d6 ? 3 : 5;
+    final rows = kind == DieKind.d6 ? 2 : 4;
+    final width = columns * cellSize;
+    final height = rows * cellSize;
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+
+    for (var value = 1; value <= kind.sides; value++) {
+      final cell = diceAtlasCellForValue(value, columns: columns, rows: rows);
+      final rect = ui.Rect.fromLTWH(
+        cell.column * cellSize.toDouble(),
+        cell.row * cellSize.toDouble(),
+        cellSize.toDouble(),
+        cellSize.toDouble(),
+      );
+      final grain = Random(kind.sides * 101 + value);
+      canvas
+        ..drawRect(
+          rect,
+          ui.Paint()
+            ..shader = ui.Gradient.linear(
+              rect.topLeft,
+              rect.bottomRight,
+              const [
+                ui.Color(0xFF7057A8),
+                ui.Color(0xFF4B2F8C),
+                ui.Color(0xFF37215F),
+              ],
+              const [0, 0.52, 1],
+            ),
+        )
+        ..drawRect(
+          rect,
+          ui.Paint()
+            ..shader = ui.Gradient.radial(
+              rect.center,
+              rect.width * 0.72,
+              const [ui.Color(0x003D226E), ui.Color(0x55301A5B)],
+            ),
+        );
+
+      for (var speck = 0; speck < 48; speck++) {
+        final color = grain.nextBool()
+            ? const ui.Color(0x1CF5E8FF)
+            : const ui.Color(0x1C1D1037);
+        canvas.drawCircle(
+          ui.Offset(
+            rect.left + grain.nextDouble() * rect.width,
+            rect.top + grain.nextDouble() * rect.height,
+          ),
+          0.6 + grain.nextDouble() * 2.1,
+          ui.Paint()..color = color,
+        );
+      }
+
+      canvas
+        ..drawRRect(
+          ui.RRect.fromRectAndRadius(
+            rect.deflate(8),
+            const ui.Radius.circular(22),
+          ),
+          ui.Paint()
+            ..color = const ui.Color(0x668C72C5)
+            ..style = ui.PaintingStyle.stroke
+            ..strokeWidth = 4,
+        )
+        ..drawRRect(
+          ui.RRect.fromRectAndRadius(
+            rect.deflate(15),
+            const ui.Radius.circular(18),
+          ),
+          ui.Paint()
+            ..color = const ui.Color(0x44302055)
+            ..style = ui.PaintingStyle.stroke
+            ..strokeWidth = 3,
+        );
+
+      final fontSize = kind == DieKind.d6 ? 112.0 : 82.0;
+      final text = diceDigitsForValue(value).join();
+      final label = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: 'Arial',
+            fontSize: fontSize,
+            fontWeight: FontWeight.w700,
+            color: const ui.Color(0xFFFCE38A),
+            shadows: const [
+              Shadow(
+                color: Color(0xCC1C1135),
+                blurRadius: 5,
+                offset: Offset(3, 4),
+              ),
+            ],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: cellSize.toDouble() - 24);
+      final labelOffset = ui.Offset(
+        rect.left + (rect.width - label.width) / 2,
+        rect.top + (rect.height - label.height) / 2,
+      );
+      label.paint(canvas, labelOffset);
+      if (value == 6 || value == 9) {
+        final centerX = rect.center.dx;
+        final lineY = rect.top + cellSize * 0.73;
+        final underline = ui.Paint()
+          ..color = const ui.Color(0xFFFCE38A)
+          ..strokeWidth = 3;
+        canvas
+          ..drawLine(
+            ui.Offset(centerX - 16, lineY),
+            ui.Offset(centerX - 3, lineY),
+            underline,
+          )
+          ..drawLine(
+            ui.Offset(centerX + 3, lineY),
+            ui.Offset(centerX + 16, lineY),
+            underline,
+          );
+      }
+    }
+
+    final picture = recorder.endRecording();
+    try {
+      final image = await picture.toImage(width, height);
+      try {
+        return await Texture2D.fromImage(
+          image,
+          sampling: const TextureSampling(
+            mipmaps: true,
+            maxMipmapLevels: 4,
+            maxAnisotropy: 2,
+          ),
+        );
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      picture.dispose();
+    }
   }
 
   List<_Face> _cubeFaces() {
@@ -606,16 +652,6 @@ class _DiceScenePageState extends State<DiceScenePage> {
     return diceOutwardFaceNormal(points);
   }
 
-  vm.Vector3 _average(List<vm.Vector3> points) {
-    final sum = vm.Vector3.zero();
-    for (final point in points) {
-      sum.add(point);
-    }
-    return sum / points.length.toDouble();
-  }
-
-  vm.Vector3 _cross(vm.Vector3 a, vm.Vector3 b) => a.cross(b);
-
   vm.Vector3 _unit(vm.Vector3 value) => value / value.length;
 }
 
@@ -632,30 +668,3 @@ class _Face {
   final List<vm.Vector3> points;
   final vm.Vector3 normal;
 }
-
-class _FaceFrame {
-  const _FaceFrame({
-    required this.center,
-    required this.right,
-    required this.up,
-    required this.normal,
-    required this.width,
-    required this.height,
-  });
-
-  final vm.Vector3 center;
-  final vm.Vector3 right;
-  final vm.Vector3 up;
-  final vm.Vector3 normal;
-  final double width;
-  final double height;
-}
-
-final _faceColors = <vm.Vector4>[
-  vm.Vector4(0.37, 0.18, 0.83, 1),
-  vm.Vector4(0.50, 0.24, 0.94, 1),
-  vm.Vector4(0.29, 0.12, 0.68, 1),
-  vm.Vector4(0.43, 0.21, 0.86, 1),
-  vm.Vector4(0.34, 0.16, 0.76, 1),
-  vm.Vector4(0.55, 0.28, 0.95, 1),
-];

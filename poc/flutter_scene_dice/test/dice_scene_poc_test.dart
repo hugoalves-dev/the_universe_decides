@@ -33,31 +33,94 @@ void main() {
     expect(labels, hasLength(20));
   });
 
-  test('seven-segment digits use the expected strokes', () {
-    final expected = [
-      {0, 1, 2, 3, 4, 5},
-      {1, 2},
-      {0, 1, 3, 4, 6},
-      {0, 1, 2, 3, 6},
-      {1, 2, 5, 6},
-      {0, 2, 3, 5, 6},
-      {0, 2, 3, 4, 5, 6},
-      {0, 1, 2},
-      {0, 1, 2, 3, 4, 5, 6},
-      {0, 1, 2, 3, 5, 6},
-    ];
-    for (var digit = 0; digit <= 9; digit++) {
-      expect(diceSegmentsForDigit(digit), expected[digit]);
-      expect(
-        diceSegmentsForDigit(digit).every((segment) => segment < 7),
-        isTrue,
-      );
-    }
-  });
-
   test('digit mapping rejects values outside supported d20 faces', () {
     expect(() => diceDigitsForValue(21), throwsRangeError);
-    expect(() => diceSegmentsForDigit(10), throwsRangeError);
+  });
+
+  test('d6 and d20 values map to unique inset texture atlas cells', () {
+    for (final (sides, columns, rows) in [(6, 3, 2), (20, 5, 4)]) {
+      final cells = [
+        for (var value = 1; value <= sides; value++)
+          diceAtlasCellForValue(value, columns: columns, rows: rows),
+      ];
+      expect(
+        cells.map((cell) => (cell.column, cell.row)).toSet(),
+        hasLength(sides),
+      );
+      for (final cell in cells) {
+        expect(cell.left, greaterThanOrEqualTo(0));
+        expect(cell.top, greaterThanOrEqualTo(0));
+        expect(cell.right, lessThanOrEqualTo(1));
+        expect(cell.bottom, lessThanOrEqualTo(1));
+        expect(cell.left, lessThan(cell.right));
+        expect(cell.top, lessThan(cell.bottom));
+      }
+    }
+    expect(
+      () => diceAtlasCellForValue(21, columns: 5, rows: 4),
+      throwsRangeError,
+    );
+  });
+
+  test('d6 top and bottom face UVs fit their texture cells', () {
+    final top = [
+      vm.Vector3(-0.5, 0.5, -0.5),
+      vm.Vector3(-0.5, 0.5, 0.5),
+      vm.Vector3(0.5, 0.5, 0.5),
+      vm.Vector3(0.5, 0.5, -0.5),
+    ];
+    final bottom = [
+      vm.Vector3(-0.5, -0.5, 0.5),
+      vm.Vector3(-0.5, -0.5, -0.5),
+      vm.Vector3(0.5, -0.5, -0.5),
+      vm.Vector3(0.5, -0.5, 0.5),
+    ];
+
+    _expectUvsInsideCell(
+      diceFaceAtlasUvs(
+        top,
+        diceOutwardFaceNormal(top),
+        diceAtlasCellForValue(1, columns: 3, rows: 2),
+      ),
+      diceAtlasCellForValue(1, columns: 3, rows: 2),
+    );
+    _expectUvsInsideCell(
+      diceFaceAtlasUvs(
+        bottom,
+        diceOutwardFaceNormal(bottom),
+        diceAtlasCellForValue(6, columns: 3, rows: 2),
+      ),
+      diceAtlasCellForValue(6, columns: 3, rows: 2),
+    );
+  });
+
+  test('all d20 triangular face UVs fit their own atlas cells', () {
+    final phi = (1 + math.sqrt(5)) / 2;
+    final vertices = [
+      vm.Vector3(-1, phi, 0),
+      vm.Vector3(1, phi, 0),
+      vm.Vector3(-1, -phi, 0),
+      vm.Vector3(1, -phi, 0),
+      vm.Vector3(0, -1, phi),
+      vm.Vector3(0, 1, phi),
+      vm.Vector3(0, -1, -phi),
+      vm.Vector3(0, 1, -phi),
+      vm.Vector3(phi, 0, -1),
+      vm.Vector3(phi, 0, 1),
+      vm.Vector3(-phi, 0, -1),
+      vm.Vector3(-phi, 0, 1),
+    ];
+
+    for (var index = 0; index < d20FaceIndices.length; index++) {
+      final points = d20FaceIndices[index]
+          .map((vertex) => vertices[vertex])
+          .toList();
+      final cell = diceAtlasCellForValue(index + 1, columns: 5, rows: 4);
+      _expectUvsInsideCell(
+        diceFaceAtlasUvs(points, diceOutwardFaceNormal(points), cell),
+        cell,
+      );
+    }
   });
 
   test('face normal is the outward cross product regardless of winding', () {
@@ -110,4 +173,22 @@ void main() {
       expect(normal.dot(center), greaterThan(0));
     }
   });
+}
+
+void _expectUvsInsideCell(List<vm.Vector2> uvs, DiceAtlasCell cell) {
+  expect(uvs.length, greaterThanOrEqualTo(3));
+  final us = uvs.map((uv) => uv.x).toList();
+  final vs = uvs.map((uv) => uv.y).toList();
+  expect(
+    us.every((u) => u >= cell.left - 1e-6 && u <= cell.right + 1e-6),
+    isTrue,
+    reason: 'U values $us outside $cell',
+  );
+  expect(
+    vs.every((v) => v >= cell.top - 1e-6 && v <= cell.bottom + 1e-6),
+    isTrue,
+    reason: 'V values $vs outside $cell',
+  );
+  expect(us.reduce(math.max) - us.reduce(math.min), greaterThan(0));
+  expect(vs.reduce(math.max) - vs.reduce(math.min), greaterThan(0));
 }

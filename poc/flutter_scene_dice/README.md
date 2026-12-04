@@ -1,10 +1,11 @@
 # Native Dice Scene PoC
 
 This standalone Flutter app tests flutter_scene rendering with the
-flutter_scene_rapier rigid-body backend. It renders colored d6 and d20 meshes,
+flutter_scene_rapier rigid-body backend. It renders d6 and d20 meshes with
+seven-segment numerals built into their face geometry,
 lets you drop 1–20 dice into a shared physics world, reads the top face after
-the dice settle, and shows an FPS counter. The current prototype shows face
-values in the roll summary; it does not print numerals onto the 3D faces.
+the dice settle, and shows an FPS counter. The numerals stay attached to their
+faces throughout the roll and match the values in the result summary.
 
 Results use Dart's local secure random source in this prototype. They are not
 requested from RANDOM.ORG and are not suitable as a replacement for the main

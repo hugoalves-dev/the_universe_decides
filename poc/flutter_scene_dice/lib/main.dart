@@ -116,6 +116,7 @@ class _DiceScenePageState extends State<DiceScenePage> {
     final rows = (_count / columns).ceil();
     final faces = _kind == DieKind.d6 ? _cubeFaces() : _icosahedronFaces();
     final mesh = _dieMesh(faces);
+    final labelMesh = _dieLabelsMesh(faces);
     final radius = _kind == DieKind.d6 ? 0.5 : 0.62;
     final hullPoints = _kind == DieKind.d6
         ? null
@@ -167,6 +168,7 @@ class _DiceScenePageState extends State<DiceScenePage> {
                 ),
               ),
             );
+      node.add(Node(name: 'face-labels', mesh: labelMesh));
       _scene.add(node);
       _dice.add(_Die(node, body, faces));
     }
@@ -358,17 +360,26 @@ class _DiceScenePageState extends State<DiceScenePage> {
 
   Mesh _dieMesh(List<_Face> faces) {
     final faceBuilder = GeometryBuilder(deduplicate: false);
-    for (var index = 0; index < faces.length; index++) {
-      final face = faces[index];
-      final color = _colors[index % _colors.length];
-      final first = _vertex(faceBuilder, face.points[0], face.normal, color);
+    for (final face in faces) {
+      final faceColor = _faceColors[(face.value - 1) % _faceColors.length];
+      final first = _vertex(
+        faceBuilder,
+        face.points[0],
+        face.normal,
+        faceColor,
+      );
       for (var i = 1; i < face.points.length - 1; i++) {
-        final second = _vertex(faceBuilder, face.points[i], face.normal, color);
+        final second = _vertex(
+          faceBuilder,
+          face.points[i],
+          face.normal,
+          faceColor,
+        );
         final third = _vertex(
           faceBuilder,
           face.points[i + 1],
           face.normal,
-          color,
+          faceColor,
         );
         faceBuilder.addTriangle(first, second, third);
       }
@@ -377,6 +388,110 @@ class _DiceScenePageState extends State<DiceScenePage> {
       faceBuilder.build(),
       PhysicallyBasedMaterial()..vertexColorWeight = 1,
     );
+  }
+
+  Mesh _dieLabelsMesh(List<_Face> faces) {
+    final labelBuilder = GeometryBuilder(deduplicate: false);
+    for (final face in faces) {
+      _addFaceLabel(labelBuilder, face);
+    }
+    return Mesh(
+      labelBuilder.build(),
+      UnlitMaterial()
+        ..baseColorFactor = vm.Vector4(0.96, 0.9, 1, 1)
+        ..vertexColorWeight = 0,
+    );
+  }
+
+  void _addFaceLabel(GeometryBuilder builder, _Face face) {
+    final frame = _faceFrame(face);
+    final digits = diceDigitsForValue(face.value);
+    final widthPerDigit = 0.62;
+    final gap = 0.12;
+    final labelWidthFactor =
+        digits.length * widthPerDigit + (digits.length - 1) * gap;
+    final glyphHeight = min(
+      frame.height * 0.6,
+      frame.width * 0.84 / labelWidthFactor,
+    );
+    final digitWidth = glyphHeight * widthPerDigit;
+    final digitGap = glyphHeight * gap;
+    final startX =
+        -(digits.length * digitWidth + (digits.length - 1) * digitGap) / 2;
+    final stroke = glyphHeight * 0.12;
+    final halfDigitWidth = digitWidth / 2;
+    final rightX = halfDigitWidth - stroke / 2;
+    final horizontalWidth = digitWidth - stroke * 1.2;
+    final verticalHeight = glyphHeight * 0.5 - stroke;
+    final definitions = <(double, double, double, double)>[
+      (0, glyphHeight * 0.5 - stroke / 2, horizontalWidth, stroke),
+      (rightX, glyphHeight * 0.25, stroke, verticalHeight),
+      (rightX, -glyphHeight * 0.25, stroke, verticalHeight),
+      (0, -glyphHeight * 0.5 + stroke / 2, horizontalWidth, stroke),
+      (-rightX, -glyphHeight * 0.25, stroke, verticalHeight),
+      (-rightX, glyphHeight * 0.25, stroke, verticalHeight),
+      (0, 0, horizontalWidth, stroke),
+    ];
+    for (var index = 0; index < digits.length; index++) {
+      final digitCenterX =
+          startX + digitWidth / 2 + index * (digitWidth + digitGap);
+      for (final segment in diceSegmentsForDigit(digits[index])) {
+        final (x, y, width, height) = definitions[segment];
+        _addLabelQuad(builder, frame, digitCenterX + x, y, width, height);
+      }
+    }
+  }
+
+  _FaceFrame _faceFrame(_Face face) {
+    var up = vm.Vector3(0, 1, 0);
+    up -= face.normal * up.dot(face.normal);
+    if (up.length2 < 1e-6) {
+      up = vm.Vector3(0, 0, -1);
+      up -= face.normal * up.dot(face.normal);
+    }
+    up.normalize();
+    final right = _cross(up, face.normal)..normalize();
+    final center = _average(face.points);
+    final x = [for (final point in face.points) (point - center).dot(right)];
+    final y = [for (final point in face.points) (point - center).dot(up)];
+    return _FaceFrame(
+      center: center,
+      right: right,
+      up: up,
+      normal: face.normal,
+      width: x.reduce(max) - x.reduce(min),
+      height: y.reduce(max) - y.reduce(min),
+    );
+  }
+
+  void _addLabelQuad(
+    GeometryBuilder builder,
+    _FaceFrame frame,
+    double centerX,
+    double centerY,
+    double width,
+    double height,
+  ) {
+    const surfaceOffset = 0.015;
+    final center =
+        frame.center +
+        frame.right * centerX +
+        frame.up * centerY +
+        frame.normal * surfaceOffset;
+    final halfWidth = width / 2;
+    final halfHeight = height / 2;
+    final bottomLeft = center - frame.right * halfWidth - frame.up * halfHeight;
+    final bottomRight =
+        center + frame.right * halfWidth - frame.up * halfHeight;
+    final topRight = center + frame.right * halfWidth + frame.up * halfHeight;
+    final topLeft = center - frame.right * halfWidth + frame.up * halfHeight;
+    final a = _labelVertex(builder, bottomLeft, frame.normal);
+    final b = _labelVertex(builder, bottomRight, frame.normal);
+    final c = _labelVertex(builder, topRight, frame.normal);
+    final d = _labelVertex(builder, topLeft, frame.normal);
+    builder
+      ..addTriangle(a, b, c)
+      ..addTriangle(a, c, d);
   }
 
   int _vertex(
@@ -388,6 +503,15 @@ class _DiceScenePageState extends State<DiceScenePage> {
     builder
       ..normal(normal)
       ..color(color);
+    return builder.addVertex(point);
+  }
+
+  int _labelVertex(
+    GeometryBuilder builder,
+    vm.Vector3 point,
+    vm.Vector3 normal,
+  ) {
+    builder.normal(normal);
     return builder.addVertex(point);
   }
 
@@ -461,12 +585,8 @@ class _DiceScenePageState extends State<DiceScenePage> {
     final points = _icoVertices();
     final faces = <_Face>[];
     for (final indices in d20FaceIndices) {
-      var face = indices.map((index) => points[index]).toList();
-      var outward = _unit(_cross(face[1] - face[0], face[2] - face[0]));
-      if (outward.dot(face[0]) < 0) {
-        face = [face[0], face[2], face[1]];
-        outward = -outward;
-      }
+      final face = indices.map((index) => points[index]).toList();
+      final outward = diceOutwardFaceNormal(face);
       faces.add(_Face(faces.length + 1, face, outward));
     }
     return faces;
@@ -483,9 +603,7 @@ class _DiceScenePageState extends State<DiceScenePage> {
   }
 
   vm.Vector3 _normal(List<vm.Vector3> points) {
-    var normal = _unit(_cross(points[1] - points[0], points[2] - points[0]));
-    if (normal.dot(_average(points)) < 0) normal = -normal;
-    return normal;
+    return diceOutwardFaceNormal(points);
   }
 
   vm.Vector3 _average(List<vm.Vector3> points) {
@@ -496,7 +614,7 @@ class _DiceScenePageState extends State<DiceScenePage> {
     return sum / points.length.toDouble();
   }
 
-  vm.Vector3 _cross(vm.Vector3 a, vm.Vector3 b) => vm.Vector3.copy(a)..cross(b);
+  vm.Vector3 _cross(vm.Vector3 a, vm.Vector3 b) => a.cross(b);
 
   vm.Vector3 _unit(vm.Vector3 value) => value / value.length;
 }
@@ -515,7 +633,25 @@ class _Face {
   final vm.Vector3 normal;
 }
 
-final _colors = [
+class _FaceFrame {
+  const _FaceFrame({
+    required this.center,
+    required this.right,
+    required this.up,
+    required this.normal,
+    required this.width,
+    required this.height,
+  });
+
+  final vm.Vector3 center;
+  final vm.Vector3 right;
+  final vm.Vector3 up;
+  final vm.Vector3 normal;
+  final double width;
+  final double height;
+}
+
+final _faceColors = <vm.Vector4>[
   vm.Vector4(0.37, 0.18, 0.83, 1),
   vm.Vector4(0.50, 0.24, 0.94, 1),
   vm.Vector4(0.29, 0.12, 0.68, 1),

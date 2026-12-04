@@ -26,12 +26,59 @@ void main() {
     final request = DiceRollRequest(
       requestId: 'mixed',
       notation: '99d20+99d100',
-      results: [...List.filled(99, 20), ...List.filled(99, 100)],
+      results: [
+        ...List.generate(99, (index) => index % 20 + 1),
+        ...List.generate(99, (index) => index + 1),
+      ],
     );
 
     expect(request.results.length, 198);
-    expect(request.toJson()['notation'], '1d20');
-    expect(request.toJson()['results'], [20]);
+    expect(request.toJson()['notation'], '5d20+5d100');
+    expect(request.toJson()['results'], [
+      10, 10, 10, 10, 10, // evenly spaced d20 samples
+      10, 30, 50, 70, 90, // evenly spaced d100 samples
+    ]);
+    expect(request.animationSample.sides, [
+      20,
+      20,
+      20,
+      20,
+      20,
+      100,
+      100,
+      100,
+      100,
+      100,
+    ]);
+    expect(request.animationDiceCount, 10);
+    expect(request.usesAnimationPreview, isTrue);
+    expect(request.results, hasLength(198));
+  });
+
+  test('animates all dice when the roll is within the preview limit', () {
+    final request = DiceRollRequest(
+      requestId: 'small-roll',
+      notation: '2d6+1d20',
+      results: [2, 5, 14],
+    );
+
+    expect(request.toJson()['notation'], request.notation);
+    expect(request.toJson()['results'], request.results);
+    expect(request.animationDiceCount, 3);
+    expect(request.usesAnimationPreview, isFalse);
+  });
+
+  test('keeps the full animation at the ten-die limit', () {
+    final request = DiceRollRequest(
+      requestId: 'ten-dice',
+      notation: '10d6',
+      results: List.filled(10, 4),
+    );
+
+    expect(request.toJson()['notation'], '10d6');
+    expect(request.toJson()['results'], request.results);
+    expect(request.animationDiceCount, 10);
+    expect(request.usesAnimationPreview, isFalse);
   });
 
   test('toJson serializes the dice roll request contract', () {

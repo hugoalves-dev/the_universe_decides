@@ -134,5 +134,14 @@
   "secureRandomUnavailableNotice": "RANDOM.ORG nicht verfügbar und sicherer Generator nicht unterstützt. Lokaler PRNG wird verwendet (nicht kryptografisch sicher).",
   "tarotAllowReversed": "Umgekehrte Karten erlauben",
   "tarotShowMeaning": "Kartenbedeutung anzeigen",
-  "diceSkipAnimation": "Animation überspringen"
+  "diceSkipAnimation": "Animation überspringen",
+  "dicePreviewCount": "Würfelvorschau: {shown} von {total}",
+  "@dicePreviewCount": {
+    "placeholders": {
+      "shown": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "diceAnimationUnavailable": "3D-Animation nicht verfügbar. Eine statische Vorschau wird angezeigt; alle Ergebnisse stehen unten.",
+  "diceAnimationTimeout": "Die 3D-Animation dauerte zu lange. Eine statische Vorschau wird angezeigt; alle Ergebnisse stehen unten."
 }

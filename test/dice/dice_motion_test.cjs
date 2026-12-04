@@ -3,6 +3,12 @@ const vm = require('vm');
 const assert = require('assert');
 const context = vm.createContext({ THREE: { FlatShading: 1 }, console });
 vm.runInContext(fs.readFileSync('assets/dice/dice.js', 'utf8') + '\nthis.DICE = DICE;', context);
+const finishRoll = context.DICE.dice_box.prototype.finish_roll;
+assert.strictEqual(
+  finishRoll.call({ running: false, requested_values: null }),
+  false,
+  'finish_roll must report when no final frame could be rendered',
+);
 const check = context.DICE.dice_box.prototype.check_if_throw_finished;
 const body = () => ({ velocity: { x: 0, y: 0, z: 0 }, angularVelocity: { x: 0, y: 0, z: 0 } });
 const box = { iteration: 1, dices: [{body: body()}, {body: body()}] };

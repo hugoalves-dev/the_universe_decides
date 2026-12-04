@@ -11,7 +11,48 @@ void main() {
     expect(message!.event, DiceBridgeEvent.rollCompleted);
     expect(message.requestId, 'request-42');
     expect(message.results, [3, 5]);
+    expect(message.rendererTimedOut, isFalse);
+    expect(message.rendererUnavailable, isFalse);
   });
+
+  test('keeps a successfully rendered final frame after bridge timeout', () {
+    final message = DiceBridgeMessage.parse(
+      '{"event":"rollCompleted","requestId":"slow-roll","results":[4,6],"rendererTimedOut":true}',
+    );
+
+    expect(message, isNotNull);
+    expect(message!.event, DiceBridgeEvent.rollCompleted);
+    expect(message.rendererTimedOut, isTrue);
+    expect(message.finalFrameRendered, isTrue);
+    expect(message.rendererUnavailable, isFalse);
+  });
+
+  test('uses static fallback when a forced final frame could not render', () {
+    final message = DiceBridgeMessage.parse(
+      '{"event":"rollCompleted","requestId":"missing-frame","results":[4,6],"rendererTimedOut":true,"rendererUnavailable":true}',
+    );
+
+    expect(message, isNotNull);
+    expect(message!.event, DiceBridgeEvent.rendererUnavailable);
+    expect(message.rendererTimedOut, isTrue);
+    expect(message.finalFrameRendered, isFalse);
+    expect(message.rendererUnavailable, isTrue);
+  });
+
+  test(
+    'classifies a bridge error with an active request id as unavailable',
+    () {
+      final message = DiceBridgeMessage.parse(
+        '{"type":"error","requestId":"failed-roll","message":"Renderer error"}',
+      );
+
+      expect(message, isNotNull);
+      expect(message!.event, DiceBridgeEvent.rendererUnavailable);
+      expect(message.rendererTimedOut, isFalse);
+      expect(message.finalFrameRendered, isFalse);
+      expect(message.rendererUnavailable, isTrue);
+    },
+  );
 
   test('parse returns null for malformed JSON', () {
     expect(DiceBridgeMessage.parse('{not valid json'), isNull);

@@ -134,5 +134,14 @@
   "secureRandomUnavailableNotice": "RANDOM.ORG indisponible et générateur sûr non pris en charge. Utilisation d’un PRNG local (non cryptographiquement sûr).",
   "tarotAllowReversed": "Autoriser les cartes inversées",
   "tarotShowMeaning": "Afficher la signification de la carte",
-  "diceSkipAnimation": "Passer l’animation"
+  "diceSkipAnimation": "Passer l’animation",
+  "dicePreviewCount": "Aperçu des dés : {shown} sur {total}",
+  "@dicePreviewCount": {
+    "placeholders": {
+      "shown": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "diceAnimationUnavailable": "Animation 3D indisponible. Un aperçu statique est affiché ; tous les résultats sont ci-dessous.",
+  "diceAnimationTimeout": "L’animation 3D a duré trop longtemps. Un aperçu statique est affiché ; tous les résultats sont ci-dessous."
 }

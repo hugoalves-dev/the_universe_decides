@@ -8,10 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:theuniversedecides/main.dart';
 import 'package:theuniversedecides/services/github_profile_service.dart';
 import 'package:theuniversedecides/services/quick_access_service.dart';
 import 'package:theuniversedecides/services/random_org_service.dart';
+import 'package:theuniversedecides/services/sound_effects_service.dart';
 
 import 'support/fake_webview_platform.dart';
 
@@ -41,11 +43,20 @@ Future<void> _pump(WidgetTester tester, List<List<int>> responses) async {
         quickAccessServiceProvider.overrideWith(
           (ref) => _FakeQuickAccessService(),
         ),
+        soundEffectsProvider.overrideWith(_SilentSoundEffectsNotifier.new),
       ],
       child: const UniverseDecidesApp(),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+class _SilentSoundEffectsNotifier extends SoundEffectsNotifier {
+  @override
+  bool build() => false;
+
+  @override
+  Future<void> playDecision() async {}
 }
 
 void main() {
@@ -58,6 +69,7 @@ void main() {
   setUp(FakeWebViewPlatform.register);
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     TestWidgetsFlutterBinding.ensureInitialized()
         .platformDispatcher
         .accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(

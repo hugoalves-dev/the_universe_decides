@@ -1,35 +1,35 @@
 <en-US>
-- Fixed d100 rolls with multiple dice types and improved recovery when dice animations stall. Players can skip a slow animation and still see the complete result.
+- Large rolls now show a clearly labeled preview of up to 10 dice. All results remain in the total and details, and a static sample appears if 3D rendering cannot finish.
 </en-US>
 
 <pt-BR>
-- Corrigida a rolagem de d100 com vários tipos de dados e melhorada a recuperação quando uma animação trava. Agora é possível pular uma animação lenta e ver o resultado completo.
+- Rolagens grandes agora mostram uma prévia identificada de até 10 dados. Todos os resultados continuam na soma e nos detalhes, e uma amostra estática aparece se a renderização 3D não terminar.
 </pt-BR>
 
 <es-ES>
-- Se corrigieron las tiradas de d100 con varios tipos de dados y la recuperación cuando la animación se bloquea. Ahora se puede saltar una animación lenta y ver el resultado completo.
+- Las tiradas grandes muestran una vista previa claramente identificada de hasta 10 dados. Todos los resultados siguen en la suma y los detalles, y aparece una muestra estática si la animación 3D no termina.
 </es-ES>
 
 <de>
-- d100-Würfe mit mehreren Würfeltypen und die Wiederherstellung bei stockierenden Animationen wurden korrigiert. Eine langsame Animation lässt sich überspringen, ohne das vollständige Ergebnis zu verlieren.
+- Bei großen Würfen wird eine klar gekennzeichnete Vorschau mit bis zu 10 Würfeln angezeigt. Alle Ergebnisse bleiben in Summe und Details erhalten; wenn die 3D-Animation nicht endet, erscheint eine statische Vorschau.
 </de>
 
 <fr-FR>
-- Correction des lancers de d100 avec plusieurs types de dés et de la reprise après une animation bloquée. Il est désormais possible de passer une animation lente tout en conservant le résultat complet.
+- Les grands lancers affichent un aperçu clairement indiqué de 10 dés au maximum. Tous les résultats restent dans le total et les détails ; si l’aperçu 3D échoue, un aperçu statique apparaît.
 </fr-FR>
 
 <hi>
-- कई प्रकार के पासों के साथ d100 रोल और अटकी हुई एनिमेशन से वापसी ठीक की गई। अब धीमी एनिमेशन छोड़कर पूरा परिणाम देखा जा सकता है।
+- बड़े रोल में अधिकतम 10 पासों का स्पष्ट पूर्वावलोकन दिखता है। सभी परिणाम कुल और विवरण में बने रहते हैं; 3D ऐनिमेशन पूरा न होने पर स्थिर पूर्वावलोकन दिखता है।
 </hi>
 
 <it>
-- Corretti i tiri d100 con più tipi di dadi e il recupero quando l’animazione si blocca. Ora è possibile saltare un’animazione lenta e vedere il risultato completo.
+- I lanci grandi mostrano un anteprima chiaramente indicata di massimo 10 dadi. Tutti i risultati restano nel totale e nei dettagli; se la visualizzazione 3D non termina, appare un anteprima statica.
 </it>
 
 <tr>
-- Birden fazla zar türüyle d100 atışları ve takılan animasyonlardan kurtarma düzeltildi. Yavaş animasyonu atlayıp tam sonucu görmek artık mümkün.
+- Büyük atışlarda en fazla 10 zar açıkça etiketlenmiş bir önizlemede gösterilir. Tüm sonuçlar toplamda ve ayrıntılarda kalır; 3D animasyon tamamlanmazsa statik bir önizleme gösterilir.
 </tr>
 
 <uk>
-- Виправлено кидки d100 із кількома типами кубиків і відновлення після зависання анімації. Тепер можна пропустити повільну анімацію та побачити повний результат.
+- Для великих кидків показується чітко позначений перегляд до 10 кубиків. Усі результати залишаються в сумі та деталях; якщо 3D-анімація не завершується, показується статичний перегляд.
 </uk>

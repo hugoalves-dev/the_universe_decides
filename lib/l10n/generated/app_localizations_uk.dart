@@ -385,4 +385,17 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get diceSkipAnimation => 'Пропустити анімацію';
+
+  @override
+  String dicePreviewCount(int shown, int total) {
+    return 'Перегляд кубиків: $shown із $total';
+  }
+
+  @override
+  String get diceAnimationUnavailable =>
+      '3D-анімація недоступна. Показано статичний перегляд; повні результати наведено нижче.';
+
+  @override
+  String get diceAnimationTimeout =>
+      '3D-анімація тривала надто довго. Показано статичний перегляд; повні результати наведено нижче.';
 }

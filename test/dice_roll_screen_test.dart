@@ -5,10 +5,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:theuniversedecides/controllers/dice_roll_controller.dart';
 import 'package:theuniversedecides/l10n/generated/app_localizations.dart';
 import 'package:theuniversedecides/screens/dice_roll_screen.dart';
 import 'package:theuniversedecides/services/random_org_service.dart';
+import 'package:theuniversedecides/services/results_history_service.dart';
 
 void main() {
   testWidgets('custom dice count retains focus across keyboard resize', (
@@ -102,6 +104,7 @@ void main() {
     await roll;
     await tester.pump();
     expect(find.byKey(const Key('dice-total')), findsNothing);
+    expect(find.byKey(const Key('dice-animation-preview')), findsNothing);
     controller.completeAnimation(
       container.read(diceRollProvider).activeRequestId!,
     );
@@ -149,11 +152,12 @@ void main() {
     );
   });
 
-  testWidgets('hides fetched result when the dice animation fails', (
+  testWidgets('keeps results visible when the dice animation fails', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(360, 640);
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
@@ -161,6 +165,7 @@ void main() {
     final client = _PendingClient();
     final container = _containerFor(client);
     addTearDown(container.dispose);
+    await container.read(resultsHistoryProvider.notifier).clearHistory();
 
     await _pumpDiceScreen(tester, container);
 
@@ -177,8 +182,36 @@ void main() {
     await tester.pump();
 
     expect(container.read(diceRollProvider).total, 3);
-    expect(find.byKey(const Key('dice-total')), findsNothing);
-    expect(find.text('Renderer unavailable'), findsWidgets);
+    expect(find.byKey(const Key('dice-total')), findsOneWidget);
+    expect(find.byKey(const Key('dice-animation-unavailable')), findsOneWidget);
+    expect(
+      find.text(
+        '3D animation unavailable. A static preview is shown; full results are below.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('dice-static-animation-preview')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('dice-static-animation-preview')),
+        matching: find.text('3'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('dice-static-animation-preview')),
+        matching: find.text('d20'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
+    final history = container.read(resultsHistoryProvider);
+    expect(history, hasLength(1));
+    expect(history.single.resultLabel, '1d20: Total: 3');
   });
 
   testWidgets('timeout reveals results and releases controls', (tester) async {
@@ -196,9 +229,17 @@ void main() {
 
     final state = container.read(diceRollProvider);
     expect(state.isRolling, isFalse);
-    expect(state.animationError, isNull);
+    expect(state.animationUnavailable, isTrue);
+    expect(state.animationTimedOut, isTrue);
     expect(state.results, [3]);
     expect(find.byKey(const Key('dice-total')), findsOneWidget);
+    expect(find.byKey(const Key('dice-animation-unavailable')), findsOneWidget);
+    expect(
+      find.text(
+        'The 3D animation took too long. A static preview is shown; full results are below.',
+      ),
+      findsOneWidget,
+    );
     expect(
       tester
           .widget<InkWell>(
@@ -242,6 +283,8 @@ void main() {
     expect(container.read(diceRollProvider).isRolling, isFalse);
     expect(container.read(diceRollProvider).total, 3);
     expect(find.byKey(const Key('dice-total')), findsOneWidget);
+    expect(container.read(diceRollProvider).animationUnavailable, isFalse);
+    expect(find.byKey(const Key('dice-animation-unavailable')), findsNothing);
   });
 
   group('large rolls (#103)', () {
@@ -284,6 +327,16 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Total: $total'), findsOneWidget);
+      final previewBadge = find.byKey(const Key('dice-animation-preview'));
+      expect(previewBadge, findsOneWidget);
+      expect(find.text('Dice preview: 10 of 25'), findsOneWidget);
+      expect(
+        tester.getRect(previewBadge).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(find.byKey(const Key('dice-arena'))).top,
+        ),
+        reason: 'the preview badge must not cover animated dice',
+      );
       final expression = tester.widget<Text>(
         find.byKey(const Key('dice-expression')),
       );

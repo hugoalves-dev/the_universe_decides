@@ -134,5 +134,14 @@
   "secureRandomUnavailableNotice": "RANDOM.ORG indisponível e RNG seguro não suportado. Usando PRNG local (não seguro criptograficamente).",
   "tarotAllowReversed": "Permitir cartas invertidas",
   "tarotShowMeaning": "Mostrar significado da carta",
-  "diceSkipAnimation": "Pular animação"
+  "diceSkipAnimation": "Pular animação",
+  "dicePreviewCount": "Prévia dos dados: {shown} de {total}",
+  "@dicePreviewCount": {
+    "placeholders": {
+      "shown": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "diceAnimationUnavailable": "Animação 3D indisponível. Uma prévia estática está visível; os resultados completos estão abaixo.",
+  "diceAnimationTimeout": "A animação 3D demorou demais. Uma prévia estática está visível; os resultados completos estão abaixo."
 }

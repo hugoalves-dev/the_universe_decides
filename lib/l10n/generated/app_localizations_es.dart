@@ -386,4 +386,17 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get diceSkipAnimation => 'Saltar animación';
+
+  @override
+  String dicePreviewCount(int shown, int total) {
+    return 'Vista previa de dados: $shown de $total';
+  }
+
+  @override
+  String get diceAnimationUnavailable =>
+      'Animación 3D no disponible. Se muestra una vista estática; los resultados completos están debajo.';
+
+  @override
+  String get diceAnimationTimeout =>
+      'La animación 3D tardó demasiado. Se muestra una vista estática; los resultados completos están debajo.';
 }

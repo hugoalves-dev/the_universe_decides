@@ -382,4 +382,17 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get diceSkipAnimation => 'Pular animação';
+
+  @override
+  String dicePreviewCount(int shown, int total) {
+    return 'Prévia dos dados: $shown de $total';
+  }
+
+  @override
+  String get diceAnimationUnavailable =>
+      'Animação 3D indisponível. Uma prévia estática está visível; os resultados completos estão abaixo.';
+
+  @override
+  String get diceAnimationTimeout =>
+      'A animação 3D demorou demais. Uma prévia estática está visível; os resultados completos estão abaixo.';
 }

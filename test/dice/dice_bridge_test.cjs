@@ -2,13 +2,20 @@ const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
 
-function createBridge() {
+function createBridge(options = {}) {
   const messages = [];
   const timers = [];
   const box = {
+    renderer: {
+      domElement: {
+        width: options.width === undefined ? 100 : options.width,
+        height: options.height === undefined ? 100 : options.height,
+      },
+      getContext() { return { isContextLost() { return false; } }; },
+    },
     setDice(notation) { this.notation = notation; },
     start_throw(before, after) { this.after = after; },
-    finish_roll() { this.finished = true; },
+    finish_roll() { this.finished = true; return options.finishRollResult !== false; },
     pause() {},
     resume() {},
   };
@@ -31,6 +38,8 @@ bridge.roll({ requestId: 'mixed', notation: '99d20+99d100', results: [...Array(9
 assert.equal(messages.at(-1).type, 'rollStarted');
 box.after();
 assert.equal(messages.at(-1).event, 'rollCompleted');
+assert.equal(messages.at(-1).rendererTimedOut, false);
+assert.equal(messages.at(-1).rendererUnavailable, false);
 assert.equal(messages.at(-1).results.length, 198);
 
 const stuck = createBridge();
@@ -39,4 +48,12 @@ stuck.timers[0]();
 assert.equal(stuck.box.finished, true);
 assert.equal(stuck.messages.at(-1).event, 'rollCompleted');
 assert.equal(stuck.messages.at(-1).requestId, 'timeout');
+assert.equal(stuck.messages.at(-1).rendererTimedOut, true);
+assert.equal(stuck.messages.at(-1).rendererUnavailable, false);
+
+const missingFrame = createBridge({ finishRollResult: false });
+missingFrame.bridge.roll({ requestId: 'missing-frame', notation: '1d100', results: [100] });
+missingFrame.timers[0]();
+assert.equal(missingFrame.messages.at(-1).rendererTimedOut, true);
+assert.equal(missingFrame.messages.at(-1).rendererUnavailable, true);
 console.log('dice bridge tests passed');

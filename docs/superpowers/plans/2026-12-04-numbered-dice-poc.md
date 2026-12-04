@@ -55,4 +55,4 @@
 - [x] Document that face numerals are now printed on the 3D dice.
 - [x] Build and install on Android API 35 x86_64; capture d6 and d20 rolls and inspect legibility and mapping.
 - [x] Build the updated release APK for Android arm64.
-- [ ] Review the diff, commit, and update PR #111.
+- [x] Review the diff, commit, and update PR #111.

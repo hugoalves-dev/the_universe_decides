@@ -56,4 +56,4 @@
 - [x] Document the new textured finish and the WebView palette.
 - [x] Build x86_64 and arm64 release APKs; install on Android API 35 and inspect d6/d20 before, during, and after rolls.
 - [x] Capture and compare the emulator screenshots with the previous flat version.
-- [ ] Review, commit, and update PR #111.
+- [x] Review, commit, and update PR #111.

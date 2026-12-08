@@ -90,7 +90,9 @@ List<vm.Vector2> diceFaceAtlasUvs(
     up = (points[1] - points[0]) - normal * (points[1] - points[0]).dot(normal);
   }
   up.normalize();
-  final right = up.cross(normal)..normalize();
+  // flutter_scene views are left-handed (screen right = up x forward). A
+  // viewer facing this face looks along -normal, so its right is normal x up.
+  final right = normal.cross(up)..normalize();
   final center = vm.Vector3.zero();
   for (final point in points) {
     center.add(point);
@@ -116,6 +118,32 @@ List<vm.Vector2> diceFaceAtlasUvs(
         cell.top + (maxY - point.y) / (maxY - minY) * (cell.bottom - cell.top),
       ),
   ];
+}
+
+/// Returns the index of the local face [normals] pointing most upward (+y)
+/// after [rotation], matching how flutter_scene renders the body pose.
+///
+/// Uses the rotation matrix rather than `Quaternion.rotate`, which applies
+/// the inverse rotation and mutates its argument in place.
+int diceTopFaceIndex(List<vm.Vector3> normals, vm.Quaternion rotation) {
+  if (normals.isEmpty) {
+    throw ArgumentError.value(normals, 'normals', 'Must not be empty.');
+  }
+  final matrix = rotation.asRotationMatrix();
+  var bestIndex = 0;
+  var bestY = -double.infinity;
+  for (var i = 0; i < normals.length; i++) {
+    final n = normals[i];
+    final y =
+        matrix.entry(1, 0) * n.x +
+        matrix.entry(1, 1) * n.y +
+        matrix.entry(1, 2) * n.z;
+    if (y > bestY) {
+      bestY = y;
+      bestIndex = i;
+    }
+  }
+  return bestIndex;
 }
 
 /// Computes a unit normal for a polygon face, oriented away from the origin.

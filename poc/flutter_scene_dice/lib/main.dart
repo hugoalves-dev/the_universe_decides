@@ -222,16 +222,11 @@ class _DiceScenePageState extends State<DiceScenePage> {
 
   int _topFace(_Die die) {
     final rotation = die.body.readSimulationPose().$2;
-    var selected = die.faces.first;
-    var best = -double.infinity;
-    for (final face in die.faces) {
-      final dot = rotation.rotate(face.normal).y;
-      if (dot > best) {
-        best = dot;
-        selected = face;
-      }
-    }
-    return selected.value;
+    final index = diceTopFaceIndex(
+      [for (final face in die.faces) face.normal],
+      rotation,
+    );
+    return die.faces[index].value;
   }
 
   @override

@@ -123,6 +123,72 @@ void main() {
     }
   });
 
+  test('face glyphs read left-to-right in the left-handed scene view', () {
+    // flutter_scene builds views with right = up x forward (left-handed), so
+    // a viewer facing a die face sees world +x on the left of the +z face.
+    final faces = [
+      for (final indices in d20FaceIndices)
+        indices.map((index) => _icoVertex(index)).toList(),
+      [
+        vm.Vector3(-0.5, -0.5, 0.5),
+        vm.Vector3(0.5, -0.5, 0.5),
+        vm.Vector3(0.5, 0.5, 0.5),
+        vm.Vector3(-0.5, 0.5, 0.5),
+      ],
+    ];
+    final cell = diceAtlasCellForValue(1, columns: 5, rows: 4);
+
+    for (final points in faces) {
+      final normal = diceOutwardFaceNormal(points);
+      final uvs = diceFaceAtlasUvs(points, normal, cell);
+      final forward = -normal;
+      var viewUp = vm.Vector3(0, 1, 0) - normal * normal.y;
+      if (viewUp.length2 < 1e-6) viewUp = vm.Vector3(0, 0, -1);
+      viewUp.normalize();
+      final screenRight = viewUp.cross(forward)..normalize();
+
+      for (var a = 0; a < points.length; a++) {
+        for (var b = 0; b < points.length; b++) {
+          final dx = (points[b] - points[a]).dot(screenRight);
+          if (dx > 1e-6) {
+            expect(uvs[b].x, greaterThan(uvs[a].x), reason: 'mirrored U');
+          }
+          final dy = (points[b] - points[a]).dot(viewUp);
+          if (dy > 1e-6) {
+            expect(uvs[b].y, lessThan(uvs[a].y), reason: 'flipped V');
+          }
+        }
+      }
+    }
+  });
+
+  test('top face uses the rendered rotation without mutating normals', () {
+    final normals = [
+      vm.Vector3(0, 1, 0),
+      vm.Vector3(0, -1, 0),
+      vm.Vector3(1, 0, 0),
+      vm.Vector3(-1, 0, 0),
+      vm.Vector3(0, 0, 1),
+      vm.Vector3(0, 0, -1),
+    ];
+    final originals = normals.map((normal) => normal.clone()).toList();
+    final rotation = vm.Quaternion.axisAngle(vm.Vector3(0, 0, 1), math.pi / 2);
+    final rendered = vm.Matrix4.compose(
+      vm.Vector3.zero(),
+      rotation,
+      vm.Vector3.all(1),
+    ).getRotation();
+
+    final index = diceTopFaceIndex(normals, rotation);
+
+    expect(rendered.transformed(normals[index]).y, closeTo(1, 1e-6));
+    expect(index, 2);
+    for (var i = 0; i < normals.length; i++) {
+      expect(normals[i], originals[i], reason: 'normal $i was mutated');
+    }
+    expect(diceTopFaceIndex(normals, rotation), index);
+  });
+
   test('face normal is the outward cross product regardless of winding', () {
     final points = [
       vm.Vector3(-0.5, 0.5, -0.5),
@@ -173,6 +239,24 @@ void main() {
       expect(normal.dot(center), greaterThan(0));
     }
   });
+}
+
+vm.Vector3 _icoVertex(int index) {
+  final phi = (1 + math.sqrt(5)) / 2;
+  return [
+    vm.Vector3(-1, phi, 0),
+    vm.Vector3(1, phi, 0),
+    vm.Vector3(-1, -phi, 0),
+    vm.Vector3(1, -phi, 0),
+    vm.Vector3(0, -1, phi),
+    vm.Vector3(0, 1, phi),
+    vm.Vector3(0, -1, -phi),
+    vm.Vector3(0, 1, -phi),
+    vm.Vector3(phi, 0, -1),
+    vm.Vector3(phi, 0, 1),
+    vm.Vector3(-phi, 0, -1),
+    vm.Vector3(-phi, 0, 1),
+  ][index];
 }
 
 void _expectUvsInsideCell(List<vm.Vector2> uvs, DiceAtlasCell cell) {

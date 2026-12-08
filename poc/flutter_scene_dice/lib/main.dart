@@ -42,6 +42,22 @@ enum DieKind {
   final int sides;
 }
 
+/// How the faces shown after a roll are chosen.
+enum ForceMode {
+  /// Whatever the physics lands on.
+  natural('Natural'),
+
+  /// A predetermined random value per die, like a RANDOM.ORG response.
+  random('Random'),
+
+  /// The same predetermined value on every die.
+  fixed('Fixed');
+
+  const ForceMode(this.label);
+
+  final String label;
+}
+
 class DiceScenePage extends StatefulWidget {
   const DiceScenePage({super.key});
   @override
@@ -49,14 +65,22 @@ class DiceScenePage extends StatefulWidget {
 }
 
 class _DiceScenePageState extends State<DiceScenePage> {
+  static const _maxDice = 200;
+  static const _settleSteps = 24;
+  static const _maxPresimSteps = 1200;
+
   final _random = Random.secure();
   final _scene = Scene();
   final _dice = <_Die>[];
   final _diceAtlases = <DieKind, Texture2D>{};
+  final _rollWatch = Stopwatch();
+  Scene? _presimScene;
   Timer? _rollDeadline;
   PhysicsWorld? _world;
   DieKind _kind = DieKind.d6;
   int _count = 6;
+  ForceMode _forceMode = ForceMode.natural;
+  int _fixedValue = 6;
   bool _ready = false;
   bool _rolling = false;
   int _settledFrames = 0;
@@ -64,6 +88,10 @@ class _DiceScenePageState extends State<DiceScenePage> {
   double _fps = 0;
   Duration _lastFpsElapsed = Duration.zero;
   List<int> _results = const [];
+  List<int> _targets = const [];
+  double? _presimMs;
+  int _presimSteps = 0;
+  double? _rollMs;
 
   @override
   void initState() {
@@ -81,27 +109,156 @@ class _DiceScenePageState extends State<DiceScenePage> {
       _diceAtlases[kind] = await _createDiceAtlas(kind);
     }
     if (!mounted) return;
-    _world = PhysicsWorld(RapierWorld(gravity: vm.Vector3(0, -9.81, 0)));
-    _scene.root.addComponent(_world!);
-    _addTable();
     setState(() => _ready = true);
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    _spawnDice(throwDice: false);
-    setState(() {});
+    setState(_resetDice);
   }
 
-  void _addTable() {
+  List<_Face> get _faces =>
+      _kind == DieKind.d6 ? _cubeFaces() : _icosahedronFaces();
+
+  double get _radius => _kind == DieKind.d6 ? 0.5 : 0.62;
+
+  /// Lays the dice out in stacked layers so large counts stay on the table.
+  List<_Launch> _launches({required bool throwDice}) {
+    final columns = min(_count, 7);
+    final rows = min((_count / columns).ceil(), 5);
+    final perLayer = columns * rows;
+    double centered(double scale) => (_random.nextDouble() - 0.5) * scale;
+    return [
+      for (var i = 0; i < _count; i++)
+        _Launch(
+          vm.Vector3(
+            (i % perLayer % columns - (columns - 1) / 2) * 1.55,
+            _radius + 0.08 + rows * 0.04 + i ~/ perLayer * 1.4,
+            (i % perLayer ~/ columns - (rows - 1) / 2) * 1.5,
+          ),
+          throwDice
+              ? vm.Vector3(
+                  centered(2.4),
+                  0.7 + _random.nextDouble() * 0.8,
+                  centered(2.4),
+                )
+              : vm.Vector3.zero(),
+          throwDice
+              ? vm.Vector3(centered(12), centered(12), centered(12))
+              : vm.Vector3.zero(),
+        ),
+    ];
+  }
+
+  void _resetDice() {
+    _results = const [];
+    _targets = const [];
+    _rolling = false;
+    _presimMs = null;
+    _rollMs = null;
+    if (!_ready) return;
+    final faces = _faces;
+    _showWorld(
+      _buildWorld(
+        _scene,
+        _world,
+        _launches(throwDice: false),
+        faces,
+        mesh: _dieMesh(faces, _kind, _diceAtlases[_kind]!),
+      ),
+    );
+  }
+
+  /// Replaces the physics world under [scene] with a fresh one.
+  ///
+  /// The live roll and the headless pre-simulation both go through here, in
+  /// the same order, so Rapier sees an identical history and lands the same
+  /// faces. [alignments] rotate only the rendered mesh of each die.
+  void _showWorld(({PhysicsWorld world, List<_Die> dice}) built) {
+    _world = built.world;
+    _dice
+      ..clear()
+      ..addAll(built.dice);
+  }
+
+  ({PhysicsWorld world, List<_Die> dice}) _buildWorld(
+    Scene scene,
+    PhysicsWorld? previous,
+    List<_Launch> launches,
+    List<_Face> faces, {
+    Mesh? mesh,
+    List<vm.Quaternion>? alignments,
+  }) {
+    _disposeWorld(scene, previous);
+    final dice = <_Die>[];
+    final world = PhysicsWorld(RapierWorld(gravity: vm.Vector3(0, -9.81, 0)));
+    scene.root.addComponent(world);
+    _addTable(scene, visible: mesh != null);
+    final hull = _kind == DieKind.d6
+        ? null
+        : ConvexHullShape(points: _pack(_icoVertices()));
+    for (var i = 0; i < launches.length; i++) {
+      final launch = launches[i];
+      final alignment = alignments?[i] ?? vm.Quaternion.identity();
+      final body = RigidBody(
+        type: BodyType.dynamic_,
+        mass: 1,
+        linearVelocity: launch.linearVelocity,
+        angularVelocity: launch.angularVelocity,
+        linearDamping: 0.16,
+        angularDamping: 0.2,
+        ccdEnabled: true,
+      );
+      final node =
+          Node(
+              name: '${_kind.name}-$i',
+              localTransform: vm.Matrix4.translation(launch.position),
+            )
+            ..addComponent(body)
+            ..addComponent(
+              Collider(
+                shape: hull ?? BoxShape(halfExtents: vm.Vector3.all(_radius)),
+                material: const PhysicsMaterial(
+                  friction: 0.55,
+                  restitution: 0.08,
+                  density: 1,
+                ),
+              ),
+            );
+      if (mesh != null) {
+        node.add(
+          Node(
+            mesh: mesh,
+            localTransform: vm.Matrix4.compose(
+              vm.Vector3.zero(),
+              alignment,
+              vm.Vector3.all(1),
+            ),
+          ),
+        );
+      }
+      scene.add(node);
+      dice.add(_Die(node, body, faces, alignment));
+    }
+    return (world: world, dice: dice);
+  }
+
+  void _disposeWorld(Scene scene, PhysicsWorld? world) {
+    scene.removeAll();
+    if (world != null) scene.root.removeComponent(world);
+  }
+
+  void _addTable(Scene scene, {required bool visible}) {
     final table =
         Node(
             name: 'table',
             localTransform: vm.Matrix4.translation(vm.Vector3(0, -0.12, 0)),
-            mesh: Mesh(
-              CuboidGeometry(vm.Vector3(12, 0.2, 9)),
-              UnlitMaterial()
-                ..baseColorFactor = vm.Vector4(0.1, 0.07, 0.16, 1)
-                ..vertexColorWeight = 0,
-            ),
+            mesh: visible
+                ? Mesh(
+                    CuboidGeometry(vm.Vector3(12, 0.2, 9)),
+                    UnlitMaterial()
+                      ..baseColorFactor = vm.Vector4(0.1, 0.07, 0.16, 1)
+                      ..vertexColorWeight = 0,
+                  )
+                : null,
           )
           ..addComponent(RigidBody(type: BodyType.fixed))
           ..addComponent(
@@ -110,84 +267,123 @@ class _DiceScenePageState extends State<DiceScenePage> {
               material: const PhysicsMaterial(friction: 0.55, restitution: 0.2),
             ),
           );
-    _scene.add(table);
-  }
-
-  void _spawnDice({required bool throwDice}) {
-    for (final die in _dice) {
-      _scene.remove(die.node);
-    }
-    _dice.clear();
-    final columns = min(_count, 5);
-    final rows = (_count / columns).ceil();
-    final faces = _kind == DieKind.d6 ? _cubeFaces() : _icosahedronFaces();
-    final mesh = _dieMesh(faces, _kind, _diceAtlases[_kind]!);
-    final radius = _kind == DieKind.d6 ? 0.5 : 0.62;
-    final hullPoints = _kind == DieKind.d6
-        ? null
-        : ConvexHullShape(points: _pack(_icoVertices()));
-
-    for (var i = 0; i < _count; i++) {
-      final x = (i % columns - (columns - 1) / 2) * 1.55;
-      final z = (i ~/ columns - (rows - 1) / 2) * 1.5;
-      final body = RigidBody(
-        type: BodyType.dynamic_,
-        mass: 1,
-        linearVelocity: throwDice
-            ? vm.Vector3(
-                (_random.nextDouble() - 0.5) * 2.4,
-                0.7 + _random.nextDouble() * 0.8,
-                (_random.nextDouble() - 0.5) * 2.4,
-              )
-            : vm.Vector3.zero(),
-        angularVelocity: throwDice
-            ? vm.Vector3(
-                (_random.nextDouble() - 0.5) * 12,
-                (_random.nextDouble() - 0.5) * 12,
-                (_random.nextDouble() - 0.5) * 12,
-              )
-            : vm.Vector3.zero(),
-        linearDamping: 0.16,
-        angularDamping: 0.2,
-        ccdEnabled: true,
+    scene.add(table);
+    // Invisible walls keep large piles of dice on the table.
+    for (final (center, half) in [
+      (vm.Vector3(6.1, 2, 0), vm.Vector3(0.1, 2.2, 4.6)),
+      (vm.Vector3(-6.1, 2, 0), vm.Vector3(0.1, 2.2, 4.6)),
+      (vm.Vector3(0, 2, 4.6), vm.Vector3(6.2, 2.2, 0.1)),
+      (vm.Vector3(0, 2, -4.6), vm.Vector3(6.2, 2.2, 0.1)),
+    ]) {
+      scene.add(
+        Node(name: 'wall', localTransform: vm.Matrix4.translation(center))
+          ..addComponent(RigidBody(type: BodyType.fixed))
+          ..addComponent(Collider(shape: BoxShape(halfExtents: half))),
       );
-      final shape = _kind == DieKind.d6
-          ? BoxShape(halfExtents: vm.Vector3.all(radius))
-          : hullPoints!;
-      final node =
-          Node(
-              name: '${_kind.name}-$i',
-              localTransform: vm.Matrix4.translation(
-                vm.Vector3(x, radius + 0.08 + rows * 0.04, z),
-              ),
-              mesh: mesh,
-            )
-            ..addComponent(body)
-            ..addComponent(
-              Collider(
-                shape: shape,
-                material: const PhysicsMaterial(
-                  friction: 0.55,
-                  restitution: 0.08,
-                  density: 1,
-                ),
-              ),
-            );
-      _scene.add(node);
-      _dice.add(_Die(node, body, faces));
     }
   }
+
+  List<int> _forcedValues() => switch (_forceMode) {
+    ForceMode.natural => const [],
+    ForceMode.random => [
+      for (var i = 0; i < _count; i++) 1 + _random.nextInt(_kind.sides),
+    ],
+    ForceMode.fixed => List.filled(_count, min(_fixedValue, _kind.sides)),
+  };
+
+  /// Runs the roll headlessly to completion and returns the face index each
+  /// die lands on, the way the WebView's `emulate_throw` does with cannon.js.
+  List<int> _presimulate(List<_Launch> launches, List<_Face> faces) {
+    final scene = _presimScene ??= Scene();
+    final (:world, :dice) = _buildWorld(scene, null, launches, faces);
+    final bodies = [for (final die in dice) die.body];
+    var settled = 0;
+    _presimSteps = 0;
+    while (_presimSteps < _maxPresimSteps && settled < _settleSteps) {
+      world.simulation.step(world.fixedTimestep);
+      _presimSteps++;
+      settled = bodies.every(_isSettled) ? settled + 1 : 0;
+    }
+    final normals = [for (final face in faces) face.normal];
+    final landed = [
+      for (final body in bodies)
+        diceTopFaceIndex(normals, body.readSimulationPose().$2),
+    ];
+    _disposeWorld(scene, world);
+    return landed;
+  }
+
+  static bool _isSettled(RigidBody body) =>
+      body.isSleeping ||
+      (body.linearVelocity.length2 < 0.04 &&
+          body.angularVelocity.length2 < 0.3);
 
   void _roll() {
     if (!_ready) return;
     _rollDeadline?.cancel();
+    final faces = _faces;
+    final launches = _launches(throwDice: true);
+    final targets = _forcedValues();
+    List<vm.Quaternion>? alignments;
+    final watch = Stopwatch()..start();
+    if (targets.isNotEmpty) {
+      final landed = _presimulate(launches, faces);
+      alignments = [
+        for (var i = 0; i < launches.length; i++)
+          () {
+            final wanted = faces.indexWhere((f) => f.value == targets[i]);
+            final top = faces[landed[i]];
+            return diceFaceAlignment(
+              faces[wanted].points,
+              faces[wanted].normal,
+              top.points,
+              top.normal,
+            );
+          }(),
+      ];
+    }
+    final presimMs = targets.isEmpty ? null : watch.elapsedMicroseconds / 1e3;
     setState(() {
       _results = const [];
+      _targets = targets;
+      _presimMs = presimMs;
+      _rollMs = null;
       _rolling = true;
       _settledFrames = 0;
-      _spawnDice(throwDice: true);
+      _showWorld(
+        _buildWorld(
+          _scene,
+          _world,
+          launches,
+          faces,
+          mesh: _dieMesh(faces, _kind, _diceAtlases[_kind]!),
+          alignments: alignments,
+        ),
+      );
     });
-    _rollDeadline = Timer(const Duration(seconds: 6), _finishRoll);
+    if (targets.isNotEmpty) {
+      // End on the very step the pre-simulation read, even when a big pile
+      // never settled: freezing then keeps every landed face as predicted.
+      _scene.add(
+        Node(name: 'step-gate')
+          ..addComponent(_StepGate(_presimSteps, _freezeAndFinish)),
+      );
+    }
+    _rollWatch
+      ..reset()
+      ..start();
+    final simulatedSeconds = targets.isEmpty ? 0 : _presimSteps / 60;
+    _rollDeadline = Timer(
+      Duration(milliseconds: (max(6, simulatedSeconds * 3) * 1000).round()),
+      _finishRoll,
+    );
+  }
+
+  void _freezeAndFinish() {
+    for (final die in _dice) {
+      die.body.type = BodyType.fixed;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _finishRoll());
   }
 
   void _onTick(Duration elapsed, double deltaSeconds) {
@@ -198,15 +394,10 @@ class _DiceScenePageState extends State<DiceScenePage> {
       _fpsFrames = 0;
       _lastFpsElapsed = elapsed;
     }
-    if (!_rolling || _dice.isEmpty) return;
-    final settled = _dice.every(
-      (die) =>
-          die.body.isSleeping ||
-          (die.body.linearVelocity.length2 < 0.04 &&
-              die.body.angularVelocity.length2 < 0.3),
-    );
+    if (!_rolling || _dice.isEmpty || _targets.isNotEmpty) return;
+    final settled = _dice.every((die) => _isSettled(die.body));
     _settledFrames = settled ? _settledFrames + 1 : 0;
-    if (_settledFrames < 24) return;
+    if (_settledFrames < _settleSteps) return;
     _finishRoll();
   }
 
@@ -214,18 +405,21 @@ class _DiceScenePageState extends State<DiceScenePage> {
     if (!_rolling || _dice.isEmpty) return;
     _rollDeadline?.cancel();
     _rollDeadline = null;
+    _rollWatch.stop();
     setState(() {
       _results = _dice.map(_topFace).toList(growable: false);
+      _rollMs = _rollWatch.elapsedMicroseconds / 1e3;
       _rolling = false;
     });
   }
 
+  /// The value shown on top: the body's pose composed with the mesh's
+  /// relabeling rotation.
   int _topFace(_Die die) {
-    final rotation = die.body.readSimulationPose().$2;
-    final index = diceTopFaceIndex(
-      [for (final face in die.faces) face.normal],
-      rotation,
-    );
+    final rotation = die.body.readSimulationPose().$2 * die.alignment;
+    final index = diceTopFaceIndex([
+      for (final face in die.faces) face.normal,
+    ], rotation);
     return die.faces[index].value;
   }
 
@@ -236,6 +430,102 @@ class _DiceScenePageState extends State<DiceScenePage> {
     super.dispose();
   }
 
+  void _updateSettings(VoidCallback change) {
+    setState(() {
+      change();
+      _resetDice();
+    });
+  }
+
+  Future<void> _openForceMenu() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          void update(VoidCallback change) {
+            _updateSettings(change);
+            setSheetState(() {});
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Forced results',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Forcing pre-simulates the whole roll headlessly, then '
+                    'relabels each die so the landed face shows the target.',
+                    style: TextStyle(fontSize: 12, color: Colors.white60),
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<ForceMode>(
+                    segments: [
+                      for (final mode in ForceMode.values)
+                        ButtonSegment(value: mode, label: Text(mode.label)),
+                    ],
+                    selected: {_forceMode},
+                    onSelectionChanged: (selection) =>
+                        update(() => _forceMode = selection.first),
+                  ),
+                  if (_forceMode == ForceMode.fixed)
+                    _LabeledSlider(
+                      label: 'Value',
+                      value: min(_fixedValue, _kind.sides),
+                      max: _kind.sides,
+                      onChanged: (value) => update(() => _fixedValue = value),
+                    ),
+                  _LabeledSlider(
+                    label: 'Dice',
+                    value: _count,
+                    max: _maxDice,
+                    onChanged: (value) => update(() => _count = value),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final preset in const [10, 20, 50, 100, 200])
+                        ActionChip(
+                          label: Text('$preset'),
+                          onPressed: () => update(() => _count = preset),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  String get _rollSummary {
+    final parts = <String>[
+      if (_presimMs case final ms?)
+        'pre-sim ${ms.toStringAsFixed(0)} ms / $_presimSteps steps',
+      if (_rollMs case final ms?) 'roll ${(ms / 1000).toStringAsFixed(1)} s',
+      if (_targets.isNotEmpty && _results.isNotEmpty)
+        'forced ${_matchedCount()}/${_targets.length}',
+    ];
+    return parts.join('  •  ');
+  }
+
+  int _matchedCount() {
+    var matched = 0;
+    for (var i = 0; i < _results.length && i < _targets.length; i++) {
+      if (_results[i] == _targets[i]) matched++;
+    }
+    return matched;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -243,6 +533,17 @@ class _DiceScenePageState extends State<DiceScenePage> {
       appBar: AppBar(
         title: const Text('Flutter Scene + Rapier'),
         backgroundColor: const Color(0xFF181128),
+        actions: [
+          IconButton(
+            tooltip: 'Forced results',
+            onPressed: _ready ? _openForceMenu : null,
+            icon: Badge(
+              isLabelVisible: _forceMode != ForceMode.natural,
+              smallSize: 8,
+              child: const Icon(Icons.tune),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -260,37 +561,14 @@ class _DiceScenePageState extends State<DiceScenePage> {
                       ButtonSegment(value: DieKind.d20, label: Text('d20')),
                     ],
                     selected: {_kind},
-                    onSelectionChanged: (selection) {
-                      setState(() {
-                        _kind = selection.first;
-                        _rolling = false;
-                        _results = const [];
-                        if (_ready) _spawnDice(throwDice: false);
-                      });
-                    },
+                    onSelectionChanged: (selection) =>
+                        _updateSettings(() => _kind = selection.first),
                   ),
-                  Row(
-                    children: [
-                      const Text('Dice'),
-                      Expanded(
-                        child: Slider(
-                          value: _count.toDouble(),
-                          min: 1,
-                          max: 20,
-                          divisions: 19,
-                          label: _count.toString(),
-                          onChanged: (value) {
-                            setState(() {
-                              _count = value.round();
-                              _rolling = false;
-                              _results = const [];
-                              if (_ready) _spawnDice(throwDice: false);
-                            });
-                          },
-                        ),
-                      ),
-                      SizedBox(width: 28, child: Text(_count.toString())),
-                    ],
+                  _LabeledSlider(
+                    label: 'Dice',
+                    value: _count,
+                    max: _maxDice,
+                    onChanged: (value) => _updateSettings(() => _count = value),
                   ),
                 ],
               ),
@@ -327,12 +605,22 @@ class _DiceScenePageState extends State<DiceScenePage> {
                     '  •  ${_world?.simulation.backendName ?? 'loading'}',
                     style: Theme.of(context).textTheme.labelMedium,
                   ),
+                  if (_rollSummary.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        _rollSummary,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                    ),
                   if (_results.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         'Top faces: ${_results.join(' · ')}'
                         '  •  total ${_results.fold<int>(0, (a, b) => a + b)}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Color(0xFFFFD66E),
@@ -340,12 +628,16 @@ class _DiceScenePageState extends State<DiceScenePage> {
                         ),
                       ),
                     ),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      'Prototype only · local secure random · not RANDOM.ORG',
+                      'Prototype only · local secure random · not RANDOM.ORG'
+                      ' · mode ${_forceMode.label}',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11, color: Colors.white54),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.white54,
+                      ),
                     ),
                   ),
                 ],
@@ -651,10 +943,68 @@ class _DiceScenePageState extends State<DiceScenePage> {
 }
 
 class _Die {
-  const _Die(this.node, this.body, this.faces);
+  const _Die(this.node, this.body, this.faces, this.alignment);
   final Node node;
   final RigidBody body;
   final List<_Face> faces;
+
+  /// Mesh-only rotation that relabels the landed face; identity when natural.
+  final vm.Quaternion alignment;
+}
+
+/// Calls [onLimit] right before the physics step after [limit] steps ran.
+class _StepGate extends Component {
+  _StepGate(this.limit, this.onLimit);
+
+  final int limit;
+  final VoidCallback onLimit;
+  int _steps = 0;
+
+  @override
+  void fixedUpdate(double fixedDt) {
+    if (_steps++ == limit) onLimit();
+  }
+}
+
+class _Launch {
+  const _Launch(this.position, this.linearVelocity, this.angularVelocity);
+  final vm.Vector3 position;
+  final vm.Vector3 linearVelocity;
+  final vm.Vector3 angularVelocity;
+}
+
+class _LabeledSlider extends StatelessWidget {
+  const _LabeledSlider({
+    required this.label,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final String label;
+  final int value;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      SizedBox(width: 44, child: Text(label)),
+      Expanded(
+        child: Slider(
+          value: value.toDouble(),
+          min: 1,
+          max: max.toDouble(),
+          divisions: max - 1,
+          label: '$value',
+          onChanged: (raw) {
+            if (raw.round() != value) onChanged(raw.round());
+          },
+        ),
+      ),
+      SizedBox(width: 32, child: Text('$value', textAlign: TextAlign.end)),
+    ],
+  );
 }
 
 class _Face {

@@ -177,3 +177,34 @@ List<int> diceDigitsForValue(int value) {
       .map((digit) => digit - 0x30)
       .toList(growable: false);
 }
+
+/// Rotation that carries face [from] onto face [to], vertex 0 onto vertex 0.
+///
+/// Regular dice are flag-transitive, so this is a symmetry of the solid:
+/// rotating only the rendered mesh by it keeps the collision shape and the
+/// simulated trajectory intact while the label of [from] takes the place
+/// where [to] lands. That is how a pre-simulated roll shows a forced value.
+vm.Quaternion diceFaceAlignment(
+  List<vm.Vector3> from,
+  vm.Vector3 fromNormal,
+  List<vm.Vector3> to,
+  vm.Vector3 toNormal,
+) {
+  final source = _faceFrame(from, fromNormal);
+  final target = _faceFrame(to, toNormal);
+  return vm.Quaternion.fromRotation(target * source.transposed());
+}
+
+vm.Matrix3 _faceFrame(List<vm.Vector3> points, vm.Vector3 normal) {
+  final n = normal.normalized();
+  final center = vm.Vector3.zero();
+  for (final point in points) {
+    center.add(point);
+  }
+  center.scale(1 / points.length);
+  final u = points.first - center;
+  u
+    ..sub(n * u.dot(n))
+    ..normalize();
+  return vm.Matrix3.columns(n, u, n.cross(u));
+}

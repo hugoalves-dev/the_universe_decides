@@ -3,7 +3,7 @@
 This standalone Flutter app tests flutter_scene rendering with the
 flutter_scene_rapier rigid-body backend. It renders d6 and d20 meshes with
 purple textured faces and gold numerals inspired by the production WebView,
-lets you drop 1–20 dice into a shared physics world, reads the top face after
+lets you drop 1–200 dice into a shared physics world, reads the top face after
 the dice settle, and shows an FPS counter. Each face uses a generated texture
 atlas and a glossy material; its number stays attached and matches the result
 summary throughout the roll.
@@ -11,6 +11,19 @@ summary throughout the roll.
 Results use Dart's local secure random source in this prototype. They are not
 requested from RANDOM.ORG and are not suitable as a replacement for the main
 app's randomness flow. The prototype is for evaluating rendering and physics.
+
+## Forced results
+
+The tune button opens a menu that forces the shown faces, for measuring the
+cost of predetermined results like the WebView's RANDOM.ORG values. Random
+picks a value per die and Fixed shows one value on every die. The roll is
+first simulated headlessly in a separate Rapier world built in the same order,
+then each die's mesh is rotated by a symmetry of the solid so the target face
+sits where the landed face is. The collider is unchanged, so the live roll
+replays the same trajectory. The live roll stops on the exact step the
+pre-simulation read, so piles that never settle still match. The status line
+shows the pre-simulation time and steps, the roll duration and how many dice
+matched their target.
 
 ## Requirements
 

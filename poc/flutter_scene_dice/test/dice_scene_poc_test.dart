@@ -189,6 +189,76 @@ void main() {
     expect(diceTopFaceIndex(normals, rotation), index);
   });
 
+  test('face alignment is a symmetry that relabels the landed d20 face', () {
+    final vertices = List.generate(12, _icoVertex);
+    final faces = [
+      for (final indices in d20FaceIndices)
+        [for (final index in indices) vertices[index]],
+    ];
+    final normals = faces.map(diceOutwardFaceNormal).toList();
+
+    for (var landed = 0; landed < faces.length; landed++) {
+      final body = vm.Quaternion.fromTwoVectors(
+        normals[landed],
+        vm.Vector3(0, 1, 0),
+      );
+      expect(diceTopFaceIndex(normals, body), landed);
+      for (var wanted = 0; wanted < faces.length; wanted++) {
+        final alignment = diceFaceAlignment(
+          faces[wanted],
+          normals[wanted],
+          faces[landed],
+          normals[landed],
+        );
+        final matrix = alignment.asRotationMatrix();
+        for (final vertex in vertices) {
+          final moved = matrix.transformed(vertex);
+          expect(
+            vertices.any((v) => (v - moved).length < 1e-6),
+            isTrue,
+            reason: 'face $wanted -> $landed is not a symmetry',
+          );
+        }
+        expect(
+          diceTopFaceIndex(normals, body * alignment),
+          wanted,
+          reason: 'face $wanted should show on top after landing $landed',
+        );
+      }
+    }
+  });
+
+  test('face alignment is a symmetry of the d6 cube', () {
+    final faces = [
+      for (final axis in [0, 1, 2])
+        for (final sign in [1.0, -1.0]) _cubeFace(axis, sign),
+    ];
+    final normals = faces.map(diceOutwardFaceNormal).toList();
+    final corners = [
+      for (final x in [-0.5, 0.5])
+        for (final y in [-0.5, 0.5])
+          for (final z in [-0.5, 0.5]) vm.Vector3(x, y, z),
+    ];
+    for (var landed = 0; landed < faces.length; landed++) {
+      for (var wanted = 0; wanted < faces.length; wanted++) {
+        final matrix = diceFaceAlignment(
+          faces[wanted],
+          normals[wanted],
+          faces[landed],
+          normals[landed],
+        ).asRotationMatrix();
+        expect(
+          matrix.transformed(normals[wanted]).dot(normals[landed]),
+          closeTo(1, 1e-6),
+        );
+        for (final corner in corners) {
+          final moved = matrix.transformed(corner);
+          expect(corners.any((c) => (c - moved).length < 1e-6), isTrue);
+        }
+      }
+    }
+  });
+
   test('face normal is the outward cross product regardless of winding', () {
     final points = [
       vm.Vector3(-0.5, 0.5, -0.5),
@@ -257,6 +327,23 @@ vm.Vector3 _icoVertex(int index) {
     vm.Vector3(-phi, 0, -1),
     vm.Vector3(-phi, 0, 1),
   ][index];
+}
+
+List<vm.Vector3> _cubeFace(int axis, double sign) {
+  vm.Vector3 point(double a, double b) {
+    final values = [0.0, 0.0, 0.0];
+    values[axis] = 0.5 * sign;
+    values[(axis + 1) % 3] = a;
+    values[(axis + 2) % 3] = b;
+    return vm.Vector3(values[0], values[1], values[2]);
+  }
+
+  return [
+    point(-0.5, -0.5),
+    point(0.5, -0.5),
+    point(0.5, 0.5),
+    point(-0.5, 0.5),
+  ];
 }
 
 void _expectUvsInsideCell(List<vm.Vector2> uvs, DiceAtlasCell cell) {

@@ -10,6 +10,7 @@ import 'package:theuniversedecides/dice/dice_bridge_message.dart';
 import 'package:theuniversedecides/dice/dice_roll_request.dart';
 import 'package:theuniversedecides/dice/dice_renderer.dart';
 import 'package:theuniversedecides/l10n/generated/app_localizations.dart';
+import 'package:theuniversedecides/layout/ritual_breakpoint.dart';
 import 'package:theuniversedecides/layout/ritual_screen_frame.dart';
 import 'package:theuniversedecides/services/results_history_service.dart';
 import 'package:theuniversedecides/theme/app_colors.dart';
@@ -261,6 +262,10 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
         // them from the view so opening the IME does not switch the stage tree.
         final keyboardInset = view.viewInsets.bottom / view.devicePixelRatio;
         final fillsHeight = layoutSize.height + keyboardInset >= 650;
+        // The expanded band pads its two panes itself and ignores framePadding.
+        final sideInset = ritualBandOf(context) == RitualBand.expanded
+            ? 0.0
+            : 22.0;
         return OverflowBox(
           alignment: Alignment.topLeft,
           minWidth: layoutSize.width,
@@ -274,285 +279,230 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
               stageFillsPane: true,
               stageSpacing: 22,
               stageSpacingAfter: 0,
-              header: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  RitualHeader(
-                    eyebrow: l10n.diceEyebrow,
-                    title: l10n.diceTitle,
-                    titleSize: 22,
-                  ),
-                  const SizedBox(height: 16),
-                  _SectionLabel(l10n.diceCountLabel),
-                  const SizedBox(height: 8),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      const spacing = 8.0;
-                      const customWidth = 76.0;
-                      final presetWidth =
-                          (constraints.maxWidth - customWidth - spacing * 5) /
-                          _commonDiceCounts.length;
-                      final customSelected = !_commonDiceCounts.contains(
-                        state.diceCount,
-                      );
-                      return Row(
-                        children: [
-                          for (final n in _commonDiceCounts) ...[
+              // The dice arena runs edge to edge and down to the navigation
+              // bar; only the header and the messages keep the side margins.
+              framePadding: EdgeInsets.fromLTRB(0, 20, 0, 0),
+              header: Padding(
+                padding: EdgeInsets.symmetric(horizontal: sideInset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RitualHeader(
+                      eyebrow: l10n.diceEyebrow,
+                      title: l10n.diceTitle,
+                      titleSize: 22,
+                    ),
+                    const SizedBox(height: 16),
+                    _SectionLabel(l10n.diceCountLabel),
+                    const SizedBox(height: 8),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        const spacing = 8.0;
+                        const customWidth = 76.0;
+                        final presetWidth =
+                            (constraints.maxWidth - customWidth - spacing * 5) /
+                            _commonDiceCounts.length;
+                        final customSelected = !_commonDiceCounts.contains(
+                          state.diceCount,
+                        );
+                        return Row(
+                          children: [
+                            for (final n in _commonDiceCounts) ...[
+                              SizedBox(
+                                width: presetWidth,
+                                child: _PillButton(
+                                  key: Key('dice-count-$n'),
+                                  label: '$n',
+                                  selected: state.diceCount == n,
+                                  height: 40,
+                                  onTap: isBusy
+                                      ? null
+                                      : () {
+                                          _customCountController.clear();
+                                          controller.setDiceCount(n);
+                                        },
+                                ),
+                              ),
+                              if (n != _commonDiceCounts.last)
+                                const SizedBox(width: spacing),
+                            ],
+                            const SizedBox(width: spacing),
                             SizedBox(
-                              width: presetWidth,
-                              child: _PillButton(
-                                key: Key('dice-count-$n'),
-                                label: '$n',
-                                selected: state.diceCount == n,
-                                height: 40,
-                                onTap: isBusy
-                                    ? null
-                                    : () {
-                                        _customCountController.clear();
-                                        controller.setDiceCount(n);
-                                      },
+                              width: customWidth,
+                              height: 40,
+                              child: TextField(
+                                key: const Key('dice-count-custom'),
+                                controller: _customCountController,
+                                enabled: !isBusy,
+                                keyboardType: TextInputType.number,
+                                textAlign: TextAlign.center,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  TextInputFormatter.withFunction((
+                                    oldValue,
+                                    newValue,
+                                  ) {
+                                    if (newValue.text.isEmpty) return newValue;
+                                    final value = int.tryParse(newValue.text);
+                                    return value != null &&
+                                            value <= _maxDiceCount
+                                        ? newValue
+                                        : oldValue;
+                                  }),
+                                ],
+                                onChanged: (text) {
+                                  final value = int.tryParse(text);
+                                  if (value != null && value >= 1) {
+                                    controller.setDiceCount(value);
+                                  }
+                                },
+                                decoration: InputDecoration(
+                                  hintText: '…',
+                                  hintStyle: const TextStyle(
+                                    color: AppColors.whiteMuted,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                  contentPadding: EdgeInsets.zero,
+                                  filled: true,
+                                  fillColor: customSelected
+                                      ? AppColors.gold1.withValues(alpha: 0.18)
+                                      : const Color(0x0DFFFFFF),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide(
+                                      color: customSelected
+                                          ? AppColors.gold1
+                                          : const Color(0x24FFFFFF),
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(
+                                      color: AppColors.gold1,
+                                    ),
+                                  ),
+                                  disabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: const BorderSide(
+                                      color: Color(0x24FFFFFF),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                            if (n != _commonDiceCounts.last)
-                              const SizedBox(width: spacing),
                           ],
-                          const SizedBox(width: spacing),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    _SectionLabel(l10n.diceSidesLabel),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final sides in _availableSides)
                           SizedBox(
-                            width: customWidth,
-                            height: 40,
-                            child: TextField(
-                              key: const Key('dice-count-custom'),
-                              controller: _customCountController,
-                              enabled: !isBusy,
-                              keyboardType: TextInputType.number,
-                              textAlign: TextAlign.center,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                TextInputFormatter.withFunction((
-                                  oldValue,
-                                  newValue,
-                                ) {
-                                  if (newValue.text.isEmpty) return newValue;
-                                  final value = int.tryParse(newValue.text);
-                                  return value != null && value <= _maxDiceCount
-                                      ? newValue
-                                      : oldValue;
-                                }),
-                              ],
-                              onChanged: (text) {
-                                final value = int.tryParse(text);
-                                if (value != null && value >= 1) {
-                                  controller.setDiceCount(value);
-                                }
-                              },
-                              decoration: InputDecoration(
-                                hintText: '…',
-                                hintStyle: const TextStyle(
-                                  color: AppColors.whiteMuted,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                                contentPadding: EdgeInsets.zero,
-                                filled: true,
-                                fillColor: customSelected
-                                    ? AppColors.gold1.withValues(alpha: 0.18)
-                                    : const Color(0x0DFFFFFF),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(
-                                    color: customSelected
-                                        ? AppColors.gold1
-                                        : const Color(0x24FFFFFF),
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: AppColors.gold1,
-                                  ),
-                                ),
-                                disabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: Color(0x24FFFFFF),
-                                  ),
-                                ),
+                            width: 64,
+                            child: _PillButton(
+                              key: Key('dice-side-$sides'),
+                              label: 'd$sides',
+                              selected: state.selectedDiceSides.contains(sides),
+                              height: 40,
+                              onTap: isBusy
+                                  ? null
+                                  : () => controller.toggleSelectedSides(sides),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 384),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: RitualButton(
+                                key: const Key('dice-roll-button'),
+                                label: l10n.diceRollButton,
+                                onPressed: isBusy ? null : _startRoll,
                               ),
                             ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  _SectionLabel(l10n.diceSidesLabel),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final sides in _availableSides)
-                        SizedBox(
-                          width: 64,
-                          child: _PillButton(
-                            key: Key('dice-side-$sides'),
-                            label: 'd$sides',
-                            selected: state.selectedDiceSides.contains(sides),
-                            height: 40,
-                            onTap: isBusy
-                                ? null
-                                : () => controller.toggleSelectedSides(sides),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 384),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: RitualButton(
-                              key: const Key('dice-roll-button'),
-                              label: l10n.diceRollButton,
-                              onPressed: isBusy ? null : _startRoll,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          _DetailsButton(
-                            key: const Key('dice-details-button'),
-                            tooltip: l10n.diceDetailsTitle,
-                            onPressed: hasSettledResult
-                                ? () => _showDetails(state)
-                                : null,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              stage: Column(
-                mainAxisSize: fillsHeight ? MainAxisSize.max : MainAxisSize.min,
-                children: [
-                  if (fillsHeight)
-                    Expanded(
-                      child: _DiceAnimationRegion(
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child:
-                                  widget.diceRendererBuilder?.call(
-                                    _diceRenderer,
-                                  ) ??
-                                  DiceRendererView(controller: _diceRenderer),
-                            ),
-                            _staticAnimationPreview(state),
-                            Positioned(
-                              right: 12,
-                              bottom: 12,
-                              child: _skipAnimationButton(context, l10n, state),
+                            const SizedBox(width: 10),
+                            _DetailsButton(
+                              key: const Key('dice-details-button'),
+                              tooltip: l10n.diceDetailsTitle,
+                              onPressed: hasSettledResult
+                                  ? () => _showDetails(state)
+                                  : null,
                             ),
                           ],
                         ),
-                      ),
-                    )
-                  else
-                    SizedBox(
-                      height: 320,
-                      child: _DiceAnimationRegion(
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child:
-                                  widget.diceRendererBuilder?.call(
-                                    _diceRenderer,
-                                  ) ??
-                                  DiceRendererView(controller: _diceRenderer),
-                            ),
-                            _staticAnimationPreview(state),
-                            Positioned(
-                              right: 12,
-                              bottom: 12,
-                              child: _skipAnimationButton(context, l10n, state),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  SizedBox(
-                    height: 82,
-                    child: Center(
-                      child: state.isFetching
-                          ? Semantics(
-                              key: const Key('dice-fetching'),
-                              label: l10n.diceFetching,
-                              child: const SizedBox.square(
-                                dimension: 28,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 3,
-                                  color: AppColors.gold1,
-                                ),
-                              ),
-                            )
-                          : hasSettledResult
-                          ? _ResultSummary(
-                              results: state.results,
-                              totalLabel: l10n.diceTotal(state.total),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                ],
-              ),
-              body: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (state.animationUnavailable) ...[
-                    const SizedBox(height: 12),
-                    Semantics(
-                      key: const Key('dice-animation-unavailable'),
-                      liveRegion: true,
-                      label: state.animationTimedOut
-                          ? l10n.diceAnimationTimeout
-                          : l10n.diceAnimationUnavailable,
-                      excludeSemantics: true,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.info_outline,
-                            size: 16,
-                            color: AppColors.whiteMuted,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              state.animationTimedOut
-                                  ? l10n.diceAnimationTimeout
-                                  : l10n.diceAnimationUnavailable,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.whiteMuted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ] else if (state.animationError != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      state.animationError!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFFFFC9C9),
                       ),
                     ),
                   ],
-                ],
+                ),
+              ),
+              stage: fillsHeight
+                  ? Column(
+                      children: [
+                        const SizedBox(height: 16),
+                        Expanded(child: _arena(context, l10n, state)),
+                      ],
+                    )
+                  : SizedBox(height: 400, child: _arena(context, l10n, state)),
+              body: Padding(
+                padding: EdgeInsets.symmetric(horizontal: sideInset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (state.animationUnavailable) ...[
+                      const SizedBox(height: 12),
+                      Semantics(
+                        key: const Key('dice-animation-unavailable'),
+                        liveRegion: true,
+                        label: state.animationTimedOut
+                            ? l10n.diceAnimationTimeout
+                            : l10n.diceAnimationUnavailable,
+                        excludeSemantics: true,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: AppColors.whiteMuted,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                state.animationTimedOut
+                                    ? l10n.diceAnimationTimeout
+                                    : l10n.diceAnimationUnavailable,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.whiteMuted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (state.animationError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        state.animationError!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFFFFC9C9),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -592,6 +542,65 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
               icon: const Icon(Icons.fast_forward),
               label: Text(l10n.diceSkipAnimation),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The dice, clipped to a rounded panel, with the result laid over their
+  /// bottom edge so the whole stage is given to the dice.
+  Widget _arena(
+    BuildContext context,
+    AppLocalizations l10n,
+    DiceRollState state,
+  ) {
+    final hasSettledResult = !state.isBusy && state.results.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: ClipRRect(
+        key: const Key('dice-arena-clip'),
+        borderRadius: BorderRadius.circular(24),
+        child: _DiceAnimationRegion(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child:
+                    widget.diceRendererBuilder?.call(_diceRenderer) ??
+                    DiceRendererView(controller: _diceRenderer),
+              ),
+              _staticAnimationPreview(state),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _ResultOverlay(
+                  child: state.isFetching
+                      ? Semantics(
+                          key: const Key('dice-fetching'),
+                          label: l10n.diceFetching,
+                          child: const SizedBox.square(
+                            dimension: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: AppColors.gold1,
+                            ),
+                          ),
+                        )
+                      : hasSettledResult
+                      ? _ResultSummary(
+                          results: state.results,
+                          totalLabel: l10n.diceTotal(state.total),
+                        )
+                      : null,
+                ),
+              ),
+              Positioned(
+                right: 12,
+                bottom: 12,
+                child: _skipAnimationButton(context, l10n, state),
+              ),
+            ],
           ),
         ),
       ),
@@ -775,6 +784,33 @@ class _PillButton extends StatelessWidget {
 
 /// The transparent dice renderer sits over the shell's cosmic background, with
 /// a soft ritual glow to anchor it inside the composition.
+/// Darkens the bottom of the arena behind the result so the numbers stay
+/// legible over the dice that rest under them.
+class _ResultOverlay extends StatelessWidget {
+  const _ResultOverlay({required this.child});
+
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = this.child;
+    if (child == null) return const SizedBox.shrink();
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x00090611), Color(0xD9090611)],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 28, 12, 14),
+        child: Center(child: child),
+      ),
+    );
+  }
+}
+
 class _DiceAnimationRegion extends StatelessWidget {
   const _DiceAnimationRegion({required this.child});
 

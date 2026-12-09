@@ -3,7 +3,7 @@ description: "A mystical Flutter decision app powered by Random.org with local f
 
 publish_to: 'none'
 
-version: 2.14.0+100242
+version: 2.14.1+100242
 
 environment:
   sdk: ^3.10.0
@@ -22,7 +22,7 @@ dependencies:
   audioplayers: ^6.7.1
   shared_preferences: ^2.5.4
   # 3D dice on every platform (lib/dice/dice_scene_renderer.dart).
-  polyhedral_dice: ^0.4.0
+  polyhedral_dice: ^0.4.1
 
 dev_dependencies:
   flutter_test:

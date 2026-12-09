@@ -1,35 +1,35 @@
 <en-US>
-- Dice are now native 3D and every die is animated, even in large or mixed rolls, with no more freezes or timeouts. Every die still lands on its RANDOM.ORG value.
+- Large dice rolls no longer throw dice off the table, so every roll now finishes on its own. The dice fill the whole area in a rounded panel, with the total shown over them.
 </en-US>
 
 <pt-BR>
-- Os dados agora são 3D nativos e todos são animados, mesmo em rolagens grandes ou mistas, sem travamentos nem tempo esgotado. Cada dado continua caindo no valor do RANDOM.ORG.
+- Rolagens com muitos dados não jogam mais dados para fora da mesa, então toda rolagem termina sozinha. Os dados ocupam toda a área num painel arredondado, com o total exibido sobre eles.
 </pt-BR>
 
 <es-ES>
-- Los dados ahora son 3D nativos y todos se animan, incluso en tiradas grandes o mixtas, sin bloqueos ni tiempos de espera agotados. Cada dado sigue cayendo en su valor de RANDOM.ORG.
+- Las tiradas con muchos dados ya no lanzan dados fuera de la mesa, así que cada tirada termina sola. Los dados ocupan toda el área en un panel redondeado, con el total mostrado sobre ellos.
 </es-ES>
 
 <de>
-- Die Würfel sind jetzt natives 3D und jeder Würfel wird animiert, auch bei großen oder gemischten Würfen, ohne Hänger oder Zeitüberschreitungen. Jeder Würfel landet weiterhin auf seinem RANDOM.ORG-Wert.
+- Große Würfe werfen keine Würfel mehr vom Tisch, sodass jeder Wurf von selbst endet. Die Würfel füllen den ganzen Bereich in einem abgerundeten Feld, die Summe wird darüber angezeigt.
 </de>
 
 <fr-FR>
-- Les dés sont désormais en 3D native et tous sont animés, même pour les grands lancers ou les lancers mixtes, sans blocage ni délai dépassé. Chaque dé tombe toujours sur sa valeur RANDOM.ORG.
+- Les grands lancers ne font plus tomber de dés hors de la table : chaque lancer se termine tout seul. Les dés occupent toute la zone dans un panneau arrondi, avec le total affiché par-dessus.
 </fr-FR>
 
 <hi>
-- पासे अब नेटिव 3D में हैं और बड़े या मिश्रित रोल में भी हर पासा ऐनिमेट होता है, बिना अटके या समय-सीमा समाप्त हुए। हर पासा अब भी अपने RANDOM.ORG मान पर ही गिरता है।
+- बहुत सारे पासों वाले रोल में अब कोई पासा मेज़ से बाहर नहीं गिरता, इसलिए हर रोल अपने आप पूरा होता है। पासे गोल कोनों वाले पैनल में पूरी जगह भरते हैं और कुल योग उनके ऊपर दिखता है।
 </hi>
 
 <it>
-- I dadi ora sono in 3D nativo e vengono animati tutti, anche nei lanci grandi o misti, senza blocchi né tempi scaduti. Ogni dado cade sempre sul suo valore RANDOM.ORG.
+- I lanci con molti dadi non fanno più cadere dadi fuori dal tavolo, quindi ogni lancio termina da solo. I dadi riempiono tutta l'area in un pannello arrotondato, con il totale mostrato sopra.
 </it>
 
 <tr>
-- Zarlar artık yerel 3D ve büyük ya da karışık atışlarda bile her zar canlandırılıyor; donma veya zaman aşımı yok. Her zar yine RANDOM.ORG değerine düşer.
+- Çok zarlı atışlarda artık zarlar masadan dışarı düşmüyor, böylece her atış kendiliğinden tamamlanıyor. Zarlar yuvarlatılmış bir panelde tüm alanı dolduruyor ve toplam üzerlerinde gösteriliyor.
 </tr>
 
 <uk>
-- Кубики тепер у нативному 3D, і анімуються всі, навіть у великих або змішаних кидках, без зависань і перевищення часу очікування. Кожен кубик і далі випадає на своє значення з RANDOM.ORG.
+- Великі кидки більше не викидають кубики за межі столу, тож кожен кидок завершується сам. Кубики заповнюють усю область у заокругленій панелі, а сума показується поверх них.
 </uk>

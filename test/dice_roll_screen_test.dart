@@ -115,6 +115,16 @@ void main() {
     final result = tester.getRect(find.byKey(const Key('dice-total')));
     final arena = tester.getRect(find.byKey(const Key('dice-arena')));
     expect(result.center.dx, closeTo(arena.center.dx, 1));
+    // The total sits over the bottom of the dice instead of below them.
+    expect(result.bottom, lessThanOrEqualTo(arena.bottom));
+    expect(result.top, greaterThan(arena.bottom - 100));
+    final clip = tester.widget<ClipRRect>(
+      find.ancestor(
+        of: find.byKey(const Key('dice-arena')),
+        matching: find.byKey(const Key('dice-arena-clip')),
+      ),
+    );
+    expect(clip.borderRadius, BorderRadius.circular(24));
   });
 
   testWidgets('keeps the arena stable while the window changes during a roll', (

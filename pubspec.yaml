@@ -22,7 +22,7 @@ dependencies:
   audioplayers: ^6.7.1
   shared_preferences: ^2.5.4
   # Native 3D dice on Android and iOS (lib/dice/dice_renderer_native.dart).
-  polyhedral_dice: ^0.2.1
+  polyhedral_dice: ^0.3.0
   # Browser DOM interop for the web-only dice renderer host (see
   # lib/dice/dice_renderer_web.dart). Never imported by mobile builds.
   web: ^1.1.1

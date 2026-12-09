@@ -100,5 +100,8 @@ class _SceneDiceRendererState extends State<_SceneDiceRenderer>
   }
 
   @override
-  Widget build(BuildContext context) => DiceView(controller: _dice);
+  // No visible table: like the old renderer, the dice land on the app's own
+  // background and only their shadows show the floor.
+  Widget build(BuildContext context) =>
+      DiceView(controller: _dice, tableColor: null);
 }

@@ -379,11 +379,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diceSkipAnimation => 'Skip animation';
 
   @override
-  String dicePreviewCount(int shown, int total) {
-    return 'Dice preview: $shown of $total';
-  }
-
-  @override
   String get diceAnimationUnavailable =>
       '3D animation unavailable. A static preview is shown; full results are below.';
 

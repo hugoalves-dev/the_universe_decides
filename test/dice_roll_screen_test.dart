@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:theuniversedecides/controllers/dice_roll_controller.dart';
+import 'package:theuniversedecides/dice/dice_renderer.dart';
+import 'package:theuniversedecides/dice/dice_roll_request.dart';
 import 'package:theuniversedecides/l10n/generated/app_localizations.dart';
 import 'package:theuniversedecides/screens/dice_roll_screen.dart';
 import 'package:theuniversedecides/services/random_org_service.dart';
@@ -327,16 +329,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Total: $total'), findsOneWidget);
-      final previewBadge = find.byKey(const Key('dice-animation-preview'));
-      expect(previewBadge, findsOneWidget);
-      expect(find.text('Dice preview: 10 of 25'), findsOneWidget);
-      expect(
-        tester.getRect(previewBadge).bottom,
-        lessThanOrEqualTo(
-          tester.getRect(find.byKey(const Key('dice-arena'))).top,
-        ),
-        reason: 'the preview badge must not cover animated dice',
-      );
+      // The native renderer animates all 25 dice, so there is no preview.
+      expect(find.byKey(const Key('dice-animation-preview')), findsNothing);
       final expression = tester.widget<Text>(
         find.byKey(const Key('dice-expression')),
       );
@@ -507,8 +501,8 @@ Future<void> _pumpDiceScreen(WidgetTester tester, ProviderContainer container) {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: DiceRollScreen(
-            diceWebViewBuilder: (controller) {
-              controller.attachJavaScriptRunner((_) async {});
+            diceRendererBuilder: (controller) {
+              controller.attachHost(_SilentRenderer());
               unawaited(controller.handleBridgeMessage('{"type":"ready"}'));
               return const SizedBox.expand();
             },
@@ -569,4 +563,23 @@ class _PendingClient extends http.BaseClient {
   void complete(String body) {
     _response.complete(http.Response(body, 200));
   }
+}
+
+/// A renderer that accepts rolls and never reports back, so tests drive
+/// completion themselves.
+class _SilentRenderer implements DiceRendererHost {
+  @override
+  Future<void> roll(DiceRollRequest request) async {}
+
+  @override
+  Future<void> finish(String requestId) async {}
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> resume() async {}
+
+  @override
+  Future<void> reset() async {}
 }

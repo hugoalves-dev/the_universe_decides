@@ -135,13 +135,6 @@
   "tarotAllowReversed": "Дозволити перевернуті карти",
   "tarotShowMeaning": "Показувати значення карти",
   "diceSkipAnimation": "Пропустити анімацію",
-  "dicePreviewCount": "Перегляд кубиків: {shown} із {total}",
-  "@dicePreviewCount": {
-    "placeholders": {
-      "shown": { "type": "int" },
-      "total": { "type": "int" }
-    }
-  },
   "diceAnimationUnavailable": "3D-анімація недоступна. Показано статичний перегляд; повні результати наведено нижче.",
   "diceAnimationTimeout": "3D-анімація тривала надто довго. Показано статичний перегляд; повні результати наведено нижче."
 }

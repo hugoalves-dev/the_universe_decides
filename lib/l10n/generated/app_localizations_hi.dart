@@ -381,11 +381,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get diceSkipAnimation => 'एनिमेशन छोड़ें';
 
   @override
-  String dicePreviewCount(int shown, int total) {
-    return 'पासों का पूर्वावलोकन: $total में से $shown';
-  }
-
-  @override
   String get diceAnimationUnavailable =>
       '3D ऐनिमेशन उपलब्ध नहीं है। स्थिर पूर्वावलोकन दिख रहा है; पूरे परिणाम नीचे हैं।';
 

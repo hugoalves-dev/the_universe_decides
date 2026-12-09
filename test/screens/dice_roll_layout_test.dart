@@ -2,16 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:theuniversedecides/dice/dice_web_view.dart';
+import 'package:theuniversedecides/dice/dice_renderer.dart';
 import 'package:theuniversedecides/layout/ritual_screen_frame.dart';
 import 'package:theuniversedecides/screens/dice_roll_screen.dart';
 
-import '../support/fake_webview_platform.dart';
 import '../support/layout_harness.dart';
 
 void main() {
-  setUpAll(FakeWebViewPlatform.register);
-
   testWidgets('the dice lay out through the frame in every band', (
     tester,
   ) async {
@@ -41,7 +38,7 @@ void main() {
         width: size.$1,
         height: size.$2,
       );
-      heights.add(tester.getSize(find.byType(DiceWebView)).height);
+      heights.add(tester.getSize(find.byType(DiceRendererView)).height);
     }
     expect(heights.last, greaterThan(heights.first));
   });
@@ -53,7 +50,7 @@ void main() {
       width: 800,
       height: 1200,
     );
-    expect(tester.getSize(find.byType(DiceWebView)).height, greaterThan(650));
+    expect(tester.getSize(find.byType(DiceRendererView)).height, greaterThan(650));
   });
 
   testWidgets('the wide arena grows beyond the old fixed pane', (tester) async {
@@ -63,7 +60,7 @@ void main() {
       width: 1400,
       height: 900,
     );
-    expect(tester.getSize(find.byType(DiceWebView)).width, greaterThan(500));
+    expect(tester.getSize(find.byType(DiceRendererView)).width, greaterThan(500));
   });
   testWidgets('short phones keep controls and arena scrollable', (
     tester,
@@ -75,7 +72,7 @@ void main() {
       height: 550,
     );
     expect(tester.takeException(), isNull);
-    expect(find.byType(DiceWebView), findsOneWidget);
+    expect(find.byType(DiceRendererView), findsOneWidget);
     await tester.drag(
       find.byType(SingleChildScrollView).first,
       const Offset(0, -450),

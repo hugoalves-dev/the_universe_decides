@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
@@ -15,12 +16,7 @@ import 'package:theuniversedecides/services/quick_access_service.dart';
 import 'package:theuniversedecides/services/random_org_service.dart';
 import 'package:theuniversedecides/widgets/ritual_background.dart';
 
-import 'support/fake_webview_platform.dart';
-
 void main() {
-  // The rebuilt dice screen embeds a real WebView; register an in-memory
-  // platform fake so app-level tests can build it without a native surface.
-  setUp(FakeWebViewPlatform.register);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   // The redesigned shell has always-on rune-ring animations; disabling
@@ -477,9 +473,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(
-        find.text(
-          'RANDOM.ORG unavailable. Using local secure RNG (CSPRNG).',
-        ),
+        find.text('RANDOM.ORG unavailable. Using local secure RNG (CSPRNG).'),
         findsOneWidget,
       );
     },

@@ -1,35 +1,35 @@
 <en-US>
-- Large rolls now show a clearly labeled preview of up to 10 dice. All results remain in the total and details, and a static sample appears if 3D rendering cannot finish.
+- Dice are now native 3D and every die is animated, even in large or mixed rolls, with no more freezes or timeouts. Every die still lands on its RANDOM.ORG value.
 </en-US>
 
 <pt-BR>
-- Rolagens grandes agora mostram uma prévia identificada de até 10 dados. Todos os resultados continuam na soma e nos detalhes, e uma amostra estática aparece se a renderização 3D não terminar.
+- Os dados agora são 3D nativos e todos são animados, mesmo em rolagens grandes ou mistas, sem travamentos nem tempo esgotado. Cada dado continua caindo no valor do RANDOM.ORG.
 </pt-BR>
 
 <es-ES>
-- Las tiradas grandes muestran una vista previa claramente identificada de hasta 10 dados. Todos los resultados siguen en la suma y los detalles, y aparece una muestra estática si la animación 3D no termina.
+- Los dados ahora son 3D nativos y todos se animan, incluso en tiradas grandes o mixtas, sin bloqueos ni tiempos de espera agotados. Cada dado sigue cayendo en su valor de RANDOM.ORG.
 </es-ES>
 
 <de>
-- Bei großen Würfen wird eine klar gekennzeichnete Vorschau mit bis zu 10 Würfeln angezeigt. Alle Ergebnisse bleiben in Summe und Details erhalten; wenn die 3D-Animation nicht endet, erscheint eine statische Vorschau.
+- Die Würfel sind jetzt natives 3D und jeder Würfel wird animiert, auch bei großen oder gemischten Würfen, ohne Hänger oder Zeitüberschreitungen. Jeder Würfel landet weiterhin auf seinem RANDOM.ORG-Wert.
 </de>
 
 <fr-FR>
-- Les grands lancers affichent un aperçu clairement indiqué de 10 dés au maximum. Tous les résultats restent dans le total et les détails ; si l’aperçu 3D échoue, un aperçu statique apparaît.
+- Les dés sont désormais en 3D native et tous sont animés, même pour les grands lancers ou les lancers mixtes, sans blocage ni délai dépassé. Chaque dé tombe toujours sur sa valeur RANDOM.ORG.
 </fr-FR>
 
 <hi>
-- बड़े रोल में अधिकतम 10 पासों का स्पष्ट पूर्वावलोकन दिखता है। सभी परिणाम कुल और विवरण में बने रहते हैं; 3D ऐनिमेशन पूरा न होने पर स्थिर पूर्वावलोकन दिखता है।
+- पासे अब नेटिव 3D में हैं और बड़े या मिश्रित रोल में भी हर पासा ऐनिमेट होता है, बिना अटके या समय-सीमा समाप्त हुए। हर पासा अब भी अपने RANDOM.ORG मान पर ही गिरता है।
 </hi>
 
 <it>
-- I lanci grandi mostrano un anteprima chiaramente indicata di massimo 10 dadi. Tutti i risultati restano nel totale e nei dettagli; se la visualizzazione 3D non termina, appare un anteprima statica.
+- I dadi ora sono in 3D nativo e vengono animati tutti, anche nei lanci grandi o misti, senza blocchi né tempi scaduti. Ogni dado cade sempre sul suo valore RANDOM.ORG.
 </it>
 
 <tr>
-- Büyük atışlarda en fazla 10 zar açıkça etiketlenmiş bir önizlemede gösterilir. Tüm sonuçlar toplamda ve ayrıntılarda kalır; 3D animasyon tamamlanmazsa statik bir önizleme gösterilir.
+- Zarlar artık yerel 3D ve büyük ya da karışık atışlarda bile her zar canlandırılıyor; donma veya zaman aşımı yok. Her zar yine RANDOM.ORG değerine düşer.
 </tr>
 
 <uk>
-- Для великих кидків показується чітко позначений перегляд до 10 кубиків. Усі результати залишаються в сумі та деталях; якщо 3D-анімація не завершується, показується статичний перегляд.
+- Кубики тепер у нативному 3D, і анімуються всі, навіть у великих або змішаних кидках, без зависань і перевищення часу очікування. Кожен кубик і далі випадає на своє значення з RANDOM.ORG.
 </uk>

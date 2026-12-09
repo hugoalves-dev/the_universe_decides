@@ -15,11 +15,7 @@ import 'package:theuniversedecides/services/random_org_service.dart';
 import 'package:theuniversedecides/widgets/ritual_bottom_nav.dart';
 import 'package:theuniversedecides/widgets/ritual_nav_rail.dart';
 
-import '../support/fake_webview_platform.dart';
-
 void main() {
-  setUp(FakeWebViewPlatform.register);
-
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized()
         .platformDispatcher

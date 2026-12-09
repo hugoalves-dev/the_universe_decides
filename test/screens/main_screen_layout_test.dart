@@ -5,7 +5,6 @@ import 'package:theuniversedecides/screens/main_screen.dart';
 import 'package:theuniversedecides/widgets/ritual_bottom_nav.dart';
 import 'package:theuniversedecides/widgets/ritual_nav_rail.dart';
 
-import '../support/fake_webview_platform.dart';
 import '../support/layout_harness.dart';
 
 Future<void> _pumpShell(WidgetTester tester, double width) async {
@@ -18,8 +17,6 @@ Future<void> _pumpShell(WidgetTester tester, double width) async {
 }
 
 void main() {
-  setUpAll(FakeWebViewPlatform.register);
-
   testWidgets('narrow windows keep the bottom bar', (tester) async {
     await _pumpShell(tester, 400);
 
@@ -44,10 +41,12 @@ void main() {
   testWidgets('the rail selects a tab', (tester) async {
     await _pumpShell(tester, 1400);
 
-    await tester.tap(find.descendant(
-      of: find.byType(RitualNavRail),
-      matching: find.text('Cards'),
-    ));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(RitualNavRail),
+        matching: find.text('Cards'),
+      ),
+    );
     await tester.pump();
 
     expect(tester.takeException(), isNull);

@@ -15,8 +15,6 @@ import 'package:theuniversedecides/services/quick_access_service.dart';
 import 'package:theuniversedecides/services/random_org_service.dart';
 import 'package:theuniversedecides/services/sound_effects_service.dart';
 
-import 'support/fake_webview_platform.dart';
-
 Future<void> _pump(WidgetTester tester, List<List<int>> responses) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(820, 1740);
@@ -64,9 +62,6 @@ void main() {
   // captures available locally while avoiding false failures on Linux CI.
   final skipGoldenOnCi = Platform.environment['CI'] == 'true';
 
-  // The dice screen embeds a real WebView; register an in-memory platform
-  // fake so the captured app can build it without a native surface.
-  setUp(FakeWebViewPlatform.register);
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});

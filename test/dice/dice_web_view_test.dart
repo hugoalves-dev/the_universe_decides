@@ -101,4 +101,54 @@ void main() {
     expect(controller.activeRequestId, 'next');
     expect(scripts.last, contains('"requestId":"next"'));
   });
+
+  test('drives any attached renderer host through the same contract', () async {
+    final host = _RecordingHost();
+    final controller = DiceWebViewController()..attachHost(host);
+
+    await controller.handleBridgeMessage('{"type":"ready"}');
+    final request = DiceRollRequest(
+      requestId: 'request-7',
+      notation: '1d6+1d20',
+      results: [4, 19],
+    );
+    await controller.roll(request);
+    await controller.finishRoll('stale');
+    await controller.finishRoll('request-7');
+    await controller.pause();
+    await controller.resume();
+    await controller.recoverRenderer();
+
+    expect(host.calls, [
+      'roll request-7',
+      'finish request-7',
+      'pause',
+      'resume',
+      'reset',
+    ]);
+    expect(host.rolled.single, same(request));
+  });
+}
+
+class _RecordingHost implements DiceRendererHost {
+  final calls = <String>[];
+  final rolled = <DiceRollRequest>[];
+
+  @override
+  Future<void> roll(DiceRollRequest request) async {
+    rolled.add(request);
+    calls.add('roll ${request.requestId}');
+  }
+
+  @override
+  Future<void> finish(String requestId) async => calls.add('finish $requestId');
+
+  @override
+  Future<void> pause() async => calls.add('pause');
+
+  @override
+  Future<void> resume() async => calls.add('resume');
+
+  @override
+  Future<void> reset() async => calls.add('reset');
 }

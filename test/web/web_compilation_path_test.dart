@@ -45,9 +45,7 @@ void main() {
 
     final offenders = libraryFiles
         .where((file) => !file.path.endsWith('dice_renderer_web.dart'))
-        .where(
-          (file) => webOnlyImports.any(file.readAsStringSync().contains),
-        )
+        .where((file) => webOnlyImports.any(file.readAsStringSync().contains))
         .map((file) => file.path)
         .toList();
 
@@ -61,9 +59,7 @@ void main() {
   });
 
   test('the dice host is selected by a conditional import', () {
-    final diceWebView = File(
-      'lib/dice/dice_web_view.dart',
-    ).readAsStringSync();
+    final diceWebView = File('lib/dice/dice_web_view.dart').readAsStringSync();
 
     expect(
       diceWebView,
@@ -74,10 +70,10 @@ void main() {
     );
     expect(
       diceWebView,
-      isNot(contains('package:webview_flutter')),
+      isNot(contains('package:polyhedral_dice')),
       reason:
-          'webview_flutter has no web implementation, so it must stay inside '
-          'the native renderer.',
+          'The native 3D dice need Flutter GPU and Rapier, so they must stay '
+          'inside the native renderer; the browser keeps the HTML renderer.',
     );
   });
 

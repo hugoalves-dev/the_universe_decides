@@ -6,12 +6,9 @@ import 'package:theuniversedecides/dice/dice_web_view.dart';
 import 'package:theuniversedecides/layout/ritual_screen_frame.dart';
 import 'package:theuniversedecides/screens/dice_roll_screen.dart';
 
-import '../support/fake_webview_platform.dart';
 import '../support/layout_harness.dart';
 
 void main() {
-  setUpAll(FakeWebViewPlatform.register);
-
   testWidgets('the dice lay out through the frame in every band', (
     tester,
   ) async {

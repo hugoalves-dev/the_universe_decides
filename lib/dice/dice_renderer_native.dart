@@ -1,53 +1,104 @@
-import 'package:flutter/material.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/material.dart';
+import 'package:polyhedral_dice/polyhedral_dice.dart';
+
+import 'dice_roll_request.dart';
 import 'dice_web_view.dart';
 
-/// Mobile host for the dice renderer: a platform web view loading the bundled
-/// Flutter asset directly.
+/// Mobile host for the dice renderer: native 3D dice from `polyhedral_dice`.
+///
+/// Physics runs on a background isolate, so large or mixed rolls no longer
+/// stall the UI. Each die lands on the value fetched for it.
 Widget buildDiceRenderer(DiceWebViewController controller) {
-  return _NativeDiceRenderer(controller: controller);
+  return _SceneDiceRenderer(controller: controller);
 }
 
-class _NativeDiceRenderer extends StatefulWidget {
-  const _NativeDiceRenderer({required this.controller});
+class _SceneDiceRenderer extends StatefulWidget {
+  const _SceneDiceRenderer({required this.controller});
 
   final DiceWebViewController controller;
 
   @override
-  State<_NativeDiceRenderer> createState() => _NativeDiceRendererState();
+  State<_SceneDiceRenderer> createState() => _SceneDiceRendererState();
 }
 
-class _NativeDiceRendererState extends State<_NativeDiceRenderer> {
-  late final WebViewController _webViewController;
+class _SceneDiceRendererState extends State<_SceneDiceRenderer>
+    implements DiceRendererHost {
+  final _dice = DiceController();
+  String? _requestId;
 
   @override
   void initState() {
     super.initState();
-    _webViewController = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.transparent)
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onNavigationRequest: (request) => NavigationDecision.prevent,
-        ),
-      )
-      ..addJavaScriptChannel(
-        'DiceBridgeChannel',
-        onMessageReceived: (message) {
-          widget.controller.handleBridgeMessage(message.message);
-        },
-      )
-      ..loadFlutterAsset('assets/dice/index.html');
-    widget.controller.attachJavaScriptRunner(
-      _webViewController.runJavaScript,
-      resetRenderer: () =>
-          _webViewController.loadFlutterAsset('assets/dice/index.html'),
+    _attach(widget.controller);
+  }
+
+  @override
+  void didUpdateWidget(_SceneDiceRenderer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) _attach(widget.controller);
+  }
+
+  void _attach(DiceWebViewController controller) {
+    controller.attachHost(this);
+    unawaited(controller.handleBridgeMessage('{"type":"ready"}'));
+  }
+
+  @override
+  void dispose() {
+    _dice.dispose();
+    super.dispose();
+  }
+
+  @override
+  Future<void> roll(DiceRollRequest request) async {
+    final requestId = _requestId = request.requestId;
+    final sample = request.animationSample;
+    unawaited(
+      _dice
+          .rollPool([
+            for (final sides in sample.sides) DieType.fromSides(sides),
+          ], results: sample.results)
+          .then(
+            (result) => _report({
+              'event': 'rollCompleted',
+              'requestId': requestId,
+              'results': result.results,
+            }),
+            onError: (Object _) =>
+                _report({'type': 'error', 'requestId': requestId}),
+          ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    return WebViewWidget(controller: _webViewController);
+  Future<void> finish(String requestId) async {
+    if (requestId == _requestId) _dice.skipAnimation();
   }
+
+  // The scene's ticker already stops while the app is in the background.
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> resume() async {}
+
+  @override
+  Future<void> reset() async {
+    _requestId = null;
+    _dice.skipAnimation();
+    if (mounted) {
+      await widget.controller.handleBridgeMessage('{"type":"ready"}');
+    }
+  }
+
+  Future<void> _report(Map<String, Object> message) {
+    if (!mounted) return Future.value();
+    return widget.controller.handleBridgeMessage(jsonEncode(message));
+  }
+
+  @override
+  Widget build(BuildContext context) => DiceView(controller: _dice);
 }

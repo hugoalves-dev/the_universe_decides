@@ -52,6 +52,14 @@ The local fallback keeps decisions available when the external service cannot be
 - Material 3
 - Riverpod
 - RANDOM.ORG HTTP integer interface
+- [polyhedral_dice](https://pub.dev/packages/polyhedral_dice) for the 3D dice
+  on Android and iOS (Rapier physics on a background isolate, rendered with
+  flutter_scene); the browser keeps the HTML renderer in `assets/dice/`
+
+The native dice need Flutter 3.50 or newer and Flutter GPU, enabled with the
+`io.flutter.embedding.android.EnableFlutterGPU` manifest flag and the
+`FLTEnableFlutterGPU` Info.plist key. Where Flutter GPU is unavailable, the
+dice screen falls back to its static preview.
 
 Application identifier: `com.hugo.theuniversedecides`
 
@@ -221,6 +229,11 @@ Release procedure:
 3. Wait for the `CI/CD` workflow to pass. It calculates the Android build number without changing `pubspec.yaml`, then creates a tag such as `v2.6.0+100130` on the validated source commit.
 4. F-Droid detects the new matching tag during its update cycle and builds the `fdroid` flavor from source. It does not install or redistribute the APK attached to the GitHub Release.
 5. Check the upstream F-Droid build status after its next update cycle.
+
+The native dice depend on `flutter_scene_rapier`, whose build hook downloads a
+prebuilt Rapier library by default. F-Droid only accepts binaries built from
+source, so its metadata must export `FLUTTER_SCENE_RAPIER_BUILD_FROM_SOURCE=1`
+and provide a Rust toolchain with the Android targets before building.
 
 Do not manually increment the build number or create a duplicate release tag. Documentation, tests, analysis configuration, and workflow-only pushes do not create an F-Droid release.
 

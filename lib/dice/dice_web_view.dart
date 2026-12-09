@@ -9,17 +9,37 @@ import 'dice_roll_request.dart';
 
 typedef DiceRollCompleted = void Function(DiceBridgeMessage message);
 
+/// A dice renderer [DiceWebViewController] can drive.
+///
+/// A host announces itself with a `{"type":"ready"}` bridge message and
+/// reports each finished roll through
+/// [DiceWebViewController.handleBridgeMessage], whatever draws the dice.
+abstract interface class DiceRendererHost {
+  Future<void> roll(DiceRollRequest request);
+
+  /// Jumps the roll [requestId] to its final frame.
+  Future<void> finish(String requestId);
+
+  Future<void> pause();
+
+  Future<void> resume();
+
+  /// Restarts a renderer that stopped answering.
+  Future<void> reset();
+}
+
+/// Drives the dice renderer: the native 3D scene on Android and iOS, and the
+/// bundled HTML renderer in the browser.
 class DiceWebViewController {
   DiceWebViewController({this.onRollCompleted});
 
   final DiceRollCompleted? onRollCompleted;
-  Future<void> Function(String script)? _runJavaScript;
-  Future<void> Function()? _resetRenderer;
+  DiceRendererHost? _host;
   String? _activeRequestId;
   bool _isReady = false;
 
   String? get activeRequestId => _activeRequestId;
-  bool get isReady => _isReady && _runJavaScript != null;
+  bool get isReady => _isReady && _host != null;
 
   Future<void> roll(DiceRollRequest request) async {
     if (!isReady) {
@@ -27,23 +47,23 @@ class DiceWebViewController {
     }
 
     _activeRequestId = request.requestId;
-    await _runJavaScript!(
-      'window.DiceBridge.roll(${jsonEncode(request.toJson())});',
-    );
+    await _host!.roll(request);
   }
 
-  Future<void> pause() => _runBridgeMethod('pause');
+  Future<void> pause() async {
+    if (isReady) await _host!.pause();
+  }
 
-  Future<void> resume() => _runBridgeMethod('resume');
+  Future<void> resume() async {
+    if (isReady) await _host!.resume();
+  }
 
   Future<void> finishRoll(String requestId) async {
-    if (requestId != _activeRequestId || !_isReady || _runJavaScript == null) {
+    if (requestId != _activeRequestId || !isReady) {
       return;
     }
 
-    await _runJavaScript!(
-      'window.DiceBridge.finish(${jsonEncode(requestId)});',
-    );
+    await _host!.finish(requestId);
   }
 
   Future<void> handleBridgeMessage(String source) async {
@@ -61,26 +81,20 @@ class DiceWebViewController {
     onRollCompleted?.call(message);
   }
 
+  void attachHost(DiceRendererHost host) => _host = host;
+
+  /// Attaches the HTML renderer, which speaks `window.DiceBridge`.
   void attachJavaScriptRunner(
     Future<void> Function(String script) runner, {
     Future<void> Function()? resetRenderer,
   }) {
-    _runJavaScript = runner;
-    _resetRenderer = resetRenderer;
+    attachHost(_JavaScriptDiceHost(runner, resetRenderer));
   }
 
   Future<void> recoverRenderer() async {
     _activeRequestId = null;
     _isReady = false;
-    await _resetRenderer?.call();
-  }
-
-  Future<void> _runBridgeMethod(String method) async {
-    if (!_isReady || _runJavaScript == null) {
-      return;
-    }
-
-    await _runJavaScript!('window.DiceBridge.$method();');
+    await _host?.reset();
   }
 
   bool _isReadyMessage(String source) {
@@ -93,12 +107,35 @@ class DiceWebViewController {
   }
 }
 
-/// Hosts `assets/dice/index.html` and wires it to [DiceWebViewController].
+class _JavaScriptDiceHost implements DiceRendererHost {
+  _JavaScriptDiceHost(this._run, this._reset);
+
+  final Future<void> Function(String script) _run;
+  final Future<void> Function()? _reset;
+
+  @override
+  Future<void> roll(DiceRollRequest request) =>
+      _run('window.DiceBridge.roll(${jsonEncode(request.toJson())});');
+
+  @override
+  Future<void> finish(String requestId) =>
+      _run('window.DiceBridge.finish(${jsonEncode(requestId)});');
+
+  @override
+  Future<void> pause() => _run('window.DiceBridge.pause();');
+
+  @override
+  Future<void> resume() => _run('window.DiceBridge.resume();');
+
+  @override
+  Future<void> reset() async => _reset?.call();
+}
+
+/// Hosts the dice renderer and wires it to [DiceWebViewController].
 ///
-/// Mobile renders it inside a platform web view; the browser renders it inside
-/// a same-origin iframe. Both hosts speak the identical `window.DiceBridge`
-/// contract, so the roll rules stay in Dart and only the animation is
-/// delegated to the shared HTML renderer.
+/// Android and iOS draw the dice natively with `polyhedral_dice`; the browser
+/// renders `assets/dice/index.html` inside a same-origin iframe. Both report
+/// through the same bridge messages, so the roll rules stay in Dart.
 class DiceWebView extends StatelessWidget {
   const DiceWebView({super.key, required this.controller});
 

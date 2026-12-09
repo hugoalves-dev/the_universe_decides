@@ -5,6 +5,10 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:appCategory="productivity">
+        <!-- polyhedral_dice renders the 3D dice with Flutter GPU. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableFlutterGPU"
+            android:value="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

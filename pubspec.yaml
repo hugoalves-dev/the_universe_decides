@@ -3,7 +3,7 @@ description: "A mystical Flutter decision app powered by Random.org with local f
 
 publish_to: 'none'
 
-version: 2.13.2+100242
+version: 2.14.0+100242
 
 environment:
   sdk: ^3.10.0
@@ -19,9 +19,10 @@ dependencies:
   http: ^1.6.0
   intl: ^0.20.2
   url_launcher: ^6.3.2
-  webview_flutter: ^4.14.1
   audioplayers: ^6.7.1
   shared_preferences: ^2.5.4
+  # Native 3D dice on Android and iOS (lib/dice/dice_renderer_native.dart).
+  polyhedral_dice: ^0.2.1
   # Browser DOM interop for the web-only dice renderer host (see
   # lib/dice/dice_renderer_web.dart). Never imported by mobile builds.
   web: ^1.1.1

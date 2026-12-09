@@ -21,11 +21,8 @@ dependencies:
   url_launcher: ^6.3.2
   audioplayers: ^6.7.1
   shared_preferences: ^2.5.4
-  # Native 3D dice on Android and iOS (lib/dice/dice_renderer_native.dart).
-  polyhedral_dice: ^0.3.0
-  # Browser DOM interop for the web-only dice renderer host (see
-  # lib/dice/dice_renderer_web.dart). Never imported by mobile builds.
-  web: ^1.1.1
+  # 3D dice on every platform (lib/dice/dice_scene_renderer.dart).
+  polyhedral_dice: ^0.4.0
 
 dev_dependencies:
   flutter_test:
@@ -45,6 +42,4 @@ flutter:
     - assets/tarot/vieville/
     - assets/tarot/sola_busca/
     - assets/tarot/etteilla_i/
-    - assets/dice/
-    - assets/dice/libs/
     - assets/sounds/

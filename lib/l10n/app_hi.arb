@@ -135,13 +135,6 @@
   "tarotAllowReversed": "उल्टे कार्ड की अनुमति दें",
   "tarotShowMeaning": "कार्ड का अर्थ दिखाएँ",
   "diceSkipAnimation": "एनिमेशन छोड़ें",
-  "dicePreviewCount": "पासों का पूर्वावलोकन: {total} में से {shown}",
-  "@dicePreviewCount": {
-    "placeholders": {
-      "shown": { "type": "int" },
-      "total": { "type": "int" }
-    }
-  },
   "diceAnimationUnavailable": "3D ऐनिमेशन उपलब्ध नहीं है। स्थिर पूर्वावलोकन दिख रहा है; पूरे परिणाम नीचे हैं।",
   "diceAnimationTimeout": "3D ऐनिमेशन में बहुत समय लगा। स्थिर पूर्वावलोकन दिख रहा है; पूरे परिणाम नीचे हैं।"
 }

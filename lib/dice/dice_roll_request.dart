@@ -1,15 +1,6 @@
-import 'package:flutter/foundation.dart';
-
 class DiceRollRequest {
-  /// Most dice the browser's HTML renderer animates; it pre-simulates on the
-  /// UI thread, so larger rolls show a preview.
-  static const webAnimationLimit = 10;
-
   /// Dice shown by the static fallback when the renderer is unavailable.
   static const staticPreviewLimit = 10;
-
-  /// The native renderer simulates off the UI thread and animates every die.
-  static const int? defaultAnimationLimit = kIsWeb ? webAnimationLimit : null;
 
   static final _termPattern = RegExp(r'([1-9]\d{0,4})d(100|20|12|10|8|6|4)');
 
@@ -17,7 +8,6 @@ class DiceRollRequest {
     required this.requestId,
     required this.notation,
     required List<int> results,
-    this.animationLimit = defaultAnimationLimit,
   }) : results = List.unmodifiable(results),
        _terms = _parseTerms(notation) {
     if (_terms.isEmpty ||
@@ -44,10 +34,8 @@ class DiceRollRequest {
   final List<int> results;
   final List<_DiceTerm> _terms;
 
-  /// Most dice the renderer animates, or null to animate every die.
-  final int? animationLimit;
-
-  late final DiceAnimationSample animationSample = _sample(animationLimit);
+  /// Every die, animated by the renderer.
+  late final DiceAnimationSample animationSample = _sample(null);
 
   /// What the static fallback shows when the renderer cannot finish.
   late final DiceAnimationSample staticPreviewSample = _sample(
@@ -56,24 +44,10 @@ class DiceRollRequest {
 
   int get totalDiceCount => results.length;
 
-  int get animationDiceCount => _countWithin(animationLimit);
-
-  bool get usesAnimationPreview => animationDiceCount < totalDiceCount;
-
-  Map<String, Object> toJson() {
-    final sample = animationSample;
-    return {
-      'requestId': requestId,
-      'notation': sample.notation,
-      'results': sample.results,
-    };
-  }
-
-  int _countWithin(int? limit) =>
-      limit == null || totalDiceCount <= limit ? totalDiceCount : limit;
-
   DiceAnimationSample _sample(int? limit) {
-    final count = _countWithin(limit);
+    final count = limit == null || totalDiceCount <= limit
+        ? totalDiceCount
+        : limit;
     if (count == totalDiceCount) {
       return DiceAnimationSample(
         notation: notation,

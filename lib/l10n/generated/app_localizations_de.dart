@@ -391,11 +391,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get diceSkipAnimation => 'Animation überspringen';
 
   @override
-  String dicePreviewCount(int shown, int total) {
-    return 'Würfelvorschau: $shown von $total';
-  }
-
-  @override
   String get diceAnimationUnavailable =>
       '3D-Animation nicht verfügbar. Eine statische Vorschau wird angezeigt; alle Ergebnisse stehen unten.';
 

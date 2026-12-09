@@ -793,12 +793,6 @@ abstract class AppLocalizations {
   /// **'Skip animation'**
   String get diceSkipAnimation;
 
-  /// No description provided for @dicePreviewCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Dice preview: {shown} of {total}'**
-  String dicePreviewCount(int shown, int total);
-
   /// No description provided for @diceAnimationUnavailable.
   ///
   /// In en, this message translates to:

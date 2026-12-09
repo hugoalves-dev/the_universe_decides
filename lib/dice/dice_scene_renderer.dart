@@ -5,20 +5,21 @@ import 'package:flutter/material.dart';
 import 'package:polyhedral_dice/polyhedral_dice.dart';
 
 import 'dice_roll_request.dart';
-import 'dice_web_view.dart';
+import 'dice_renderer.dart';
 
-/// Mobile host for the dice renderer: native 3D dice from `polyhedral_dice`.
+/// The dice renderer: 3D dice from `polyhedral_dice`.
 ///
-/// Physics runs on a background isolate, so large or mixed rolls no longer
+/// Physics runs off the UI thread (a background isolate on Android and iOS,
+/// short slices between frames on the web), so large or mixed rolls do not
 /// stall the UI. Each die lands on the value fetched for it.
-Widget buildDiceRenderer(DiceWebViewController controller) {
+Widget buildDiceRenderer(DiceRendererController controller) {
   return _SceneDiceRenderer(controller: controller);
 }
 
 class _SceneDiceRenderer extends StatefulWidget {
   const _SceneDiceRenderer({required this.controller});
 
-  final DiceWebViewController controller;
+  final DiceRendererController controller;
 
   @override
   State<_SceneDiceRenderer> createState() => _SceneDiceRendererState();
@@ -41,7 +42,7 @@ class _SceneDiceRendererState extends State<_SceneDiceRenderer>
     if (oldWidget.controller != widget.controller) _attach(widget.controller);
   }
 
-  void _attach(DiceWebViewController controller) {
+  void _attach(DiceRendererController controller) {
     controller.attachHost(this);
     unawaited(controller.handleBridgeMessage('{"type":"ready"}'));
   }

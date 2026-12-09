@@ -8,7 +8,7 @@ import 'package:theuniversedecides/controllers/dice_roll_controller.dart';
 import 'package:theuniversedecides/services/sound_effects_service.dart';
 import 'package:theuniversedecides/dice/dice_bridge_message.dart';
 import 'package:theuniversedecides/dice/dice_roll_request.dart';
-import 'package:theuniversedecides/dice/dice_web_view.dart';
+import 'package:theuniversedecides/dice/dice_renderer.dart';
 import 'package:theuniversedecides/l10n/generated/app_localizations.dart';
 import 'package:theuniversedecides/layout/ritual_screen_frame.dart';
 import 'package:theuniversedecides/services/results_history_service.dart';
@@ -17,12 +17,13 @@ import 'package:theuniversedecides/widgets/dice_roll_details_dialog.dart';
 import 'package:theuniversedecides/widgets/ritual_button.dart';
 import 'package:theuniversedecides/widgets/ritual_header.dart';
 
-typedef DiceWebViewBuilder = Widget Function(DiceWebViewController controller);
+typedef DiceRendererBuilder =
+    Widget Function(DiceRendererController controller);
 
 class DiceRollScreen extends ConsumerStatefulWidget {
-  const DiceRollScreen({super.key, this.diceWebViewBuilder});
+  const DiceRollScreen({super.key, this.diceRendererBuilder});
 
-  final DiceWebViewBuilder? diceWebViewBuilder;
+  final DiceRendererBuilder? diceRendererBuilder;
 
   @override
   ConsumerState<DiceRollScreen> createState() => _DiceRollScreenState();
@@ -37,7 +38,7 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
   static const _baseAnimatedDice = 10;
   static const _timeoutPerExtraDie = Duration(milliseconds: 100);
 
-  late final DiceWebViewController _diceWebViewController;
+  late final DiceRendererController _diceRenderer;
   late final TextEditingController _customCountController;
   Timer? _animationTimer;
   Timer? _skipButtonTimer;
@@ -51,7 +52,7 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _customCountController = TextEditingController();
-    _diceWebViewController = DiceWebViewController(
+    _diceRenderer = DiceRendererController(
       onRollCompleted: _completeDiceAnimation,
     );
   }
@@ -69,9 +70,9 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _diceWebViewController.resume();
+      _diceRenderer.resume();
     } else {
-      _diceWebViewController.pause();
+      _diceRenderer.pause();
     }
   }
 
@@ -93,7 +94,7 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
             : 'Dice renderer unavailable.',
         timedOut: message.rendererTimedOut,
       );
-      unawaited(_diceWebViewController.recoverRenderer());
+      unawaited(_diceRenderer.recoverRenderer());
     } else {
       controller.completeAnimation(message.requestId);
     }
@@ -127,17 +128,17 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
       );
     });
     try {
-      await _diceWebViewController.roll(request);
+      await _diceRenderer.roll(request);
     } catch (_) {
-      unawaited(_diceWebViewController.recoverRenderer());
+      unawaited(_diceRenderer.recoverRenderer());
       _finishRollFromFlutter(request.requestId, rendererUnavailable: true);
     }
   }
 
-  /// Large native rolls animate every die, so they get more time: up to
+  /// Large rolls animate every die, so they get more time: up to
   /// 20 s of playback plus the background simulation.
   static Duration _animationTimeoutFor(DiceRollRequest request) {
-    final extraDice = request.animationDiceCount - _baseAnimatedDice;
+    final extraDice = request.totalDiceCount - _baseAnimatedDice;
     return extraDice <= 0
         ? _animationTimeout
         : _animationTimeout + _timeoutPerExtraDie * extraDice;
@@ -167,15 +168,15 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
       controller.completeAnimation(requestId);
     }
     unawaited(
-      _diceWebViewController
+      _diceRenderer
           .finishRoll(requestId)
           .timeout(const Duration(seconds: 1))
-          .catchError((_) => _diceWebViewController.recoverRenderer()),
+          .catchError((_) => _diceRenderer.recoverRenderer()),
     );
     _rendererRecoveryTimer?.cancel();
     _rendererRecoveryTimer = Timer(const Duration(seconds: 1), () {
-      if (mounted && _diceWebViewController.activeRequestId == requestId) {
-        unawaited(_diceWebViewController.recoverRenderer());
+      if (mounted && _diceRenderer.activeRequestId == requestId) {
+        unawaited(_diceRenderer.recoverRenderer());
       }
     });
   }
@@ -434,8 +435,6 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
               stage: Column(
                 mainAxisSize: fillsHeight ? MainAxisSize.max : MainAxisSize.min,
                 children: [
-                  if (state.rollRequest?.usesAnimationPreview == true)
-                    _animationPreviewBadge(l10n, state),
                   if (fillsHeight)
                     Expanded(
                       child: _DiceAnimationRegion(
@@ -443,12 +442,10 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
                           children: [
                             Positioned.fill(
                               child:
-                                  widget.diceWebViewBuilder?.call(
-                                    _diceWebViewController,
+                                  widget.diceRendererBuilder?.call(
+                                    _diceRenderer,
                                   ) ??
-                                  DiceWebView(
-                                    controller: _diceWebViewController,
-                                  ),
+                                  DiceRendererView(controller: _diceRenderer),
                             ),
                             _staticAnimationPreview(state),
                             Positioned(
@@ -468,12 +465,10 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
                           children: [
                             Positioned.fill(
                               child:
-                                  widget.diceWebViewBuilder?.call(
-                                    _diceWebViewController,
+                                  widget.diceRendererBuilder?.call(
+                                    _diceRenderer,
                                   ) ??
-                                  DiceWebView(
-                                    controller: _diceWebViewController,
-                                  ),
+                                  DiceRendererView(controller: _diceRenderer),
                             ),
                             _staticAnimationPreview(state),
                             Positioned(
@@ -596,50 +591,6 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
                   : null,
               icon: const Icon(Icons.fast_forward),
               label: Text(l10n.diceSkipAnimation),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _animationPreviewBadge(AppLocalizations l10n, DiceRollState state) {
-    final request = state.rollRequest;
-    if (request == null || !request.usesAnimationPreview) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Semantics(
-          key: const Key('dice-animation-preview'),
-          label: l10n.dicePreviewCount(
-            request.animationDiceCount,
-            request.totalDiceCount,
-          ),
-          excludeSemantics: true,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: AppColors.whiteMuted.withValues(alpha: 0.35),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Text(
-                l10n.dicePreviewCount(
-                  request.animationDiceCount,
-                  request.totalDiceCount,
-                ),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.whiteMuted,
-                ),
-              ),
             ),
           ),
         ),

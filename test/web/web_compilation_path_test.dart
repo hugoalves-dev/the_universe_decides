@@ -44,7 +44,6 @@ void main() {
     ];
 
     final offenders = libraryFiles
-        .where((file) => !file.path.endsWith('dice_renderer_web.dart'))
         .where((file) => webOnlyImports.any(file.readAsStringSync().contains))
         .map((file) => file.path)
         .toList();
@@ -53,40 +52,21 @@ void main() {
       offenders,
       isEmpty,
       reason:
-          'These libraries do not compile for Android or iOS. They belong '
-          'behind the conditional import in lib/dice/dice_web_view.dart.',
+          'These libraries do not compile for Android or iOS. Put them '
+          'behind a conditional import if a browser-only path is needed.',
     );
   });
 
-  test('the dice host is selected by a conditional import', () {
-    final diceWebView = File('lib/dice/dice_web_view.dart').readAsStringSync();
+  test('every platform rolls the same 3D dice', () {
+    final renderer = File('lib/dice/dice_renderer.dart').readAsStringSync();
 
+    expect(renderer, contains("import 'dice_scene_renderer.dart';"));
     expect(
-      diceWebView,
-      contains(
-        "import 'dice_renderer_native.dart'\n"
-        "    if (dart.library.js_interop) 'dice_renderer_web.dart';",
-      ),
-    );
-    expect(
-      diceWebView,
-      isNot(contains('package:polyhedral_dice')),
+      renderer,
+      isNot(contains('dart.library.js_interop')),
       reason:
-          'The native 3D dice need Flutter GPU and Rapier, so they must stay '
-          'inside the native renderer; the browser keeps the HTML renderer.',
+          'polyhedral_dice runs on the web too (Rapier as WebAssembly, '
+          'flutter_scene on WebGL2), so the browser needs no separate host.',
     );
-  });
-
-  test('both dice hosts expose the same entry point', () {
-    for (final path in [
-      'lib/dice/dice_renderer_native.dart',
-      'lib/dice/dice_renderer_web.dart',
-    ]) {
-      expect(
-        File(path).readAsStringSync(),
-        contains('Widget buildDiceRenderer(DiceWebViewController controller)'),
-        reason: '$path must satisfy the conditional import contract',
-      );
-    }
   });
 }

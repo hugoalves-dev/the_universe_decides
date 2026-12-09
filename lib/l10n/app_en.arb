@@ -152,13 +152,6 @@
   "tarotAllowReversed": "Allow reversed cards",
   "tarotShowMeaning": "Show card meaning",
   "diceSkipAnimation": "Skip animation",
-  "dicePreviewCount": "Dice preview: {shown} of {total}",
-  "@dicePreviewCount": {
-    "placeholders": {
-      "shown": { "type": "int" },
-      "total": { "type": "int" }
-    }
-  },
   "diceAnimationUnavailable": "3D animation unavailable. A static preview is shown; full results are below.",
   "diceAnimationTimeout": "The 3D animation took too long. A static preview is shown; full results are below."
 }

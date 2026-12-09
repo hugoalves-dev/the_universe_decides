@@ -135,13 +135,6 @@
   "tarotAllowReversed": "Ters kartlara izin ver",
   "tarotShowMeaning": "Kart anlamını göster",
   "diceSkipAnimation": "Animasyonu atla",
-  "dicePreviewCount": "Zar önizlemesi: {shown} zardan {total} tanesi",
-  "@dicePreviewCount": {
-    "placeholders": {
-      "shown": { "type": "int" },
-      "total": { "type": "int" }
-    }
-  },
   "diceAnimationUnavailable": "3D animasyonu kullanılamıyor. Statik önizleme gösteriliyor; tüm sonuçlar aşağıda.",
   "diceAnimationTimeout": "3D animasyonu çok uzun sürdü. Statik önizleme gösteriliyor; tüm sonuçlar aşağıda."
 }

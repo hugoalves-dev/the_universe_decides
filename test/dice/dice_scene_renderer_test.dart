@@ -2,18 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:theuniversedecides/dice/dice_bridge_message.dart';
 import 'package:theuniversedecides/dice/dice_roll_request.dart';
-import 'package:theuniversedecides/dice/dice_web_view.dart';
+import 'package:theuniversedecides/dice/dice_renderer.dart';
 
 void main() {
   testWidgets(
     'the native scene reports an unavailable renderer instead of hanging',
     (tester) async {
       final messages = <DiceBridgeMessage>[];
-      final controller = DiceWebViewController(onRollCompleted: messages.add);
+      final controller = DiceRendererController(onRollCompleted: messages.add);
 
       await tester.runAsync(() async {
         await tester.pumpWidget(
-          MaterialApp(home: DiceWebView(controller: controller)),
+          MaterialApp(home: DiceRendererView(controller: controller)),
         );
         expect(controller.isReady, isTrue);
 

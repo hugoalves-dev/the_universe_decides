@@ -41,7 +41,7 @@ CI execution does not always mean release publication. Changes limited to tests,
 - The web workflow reads its Flutter version from the `FLUTTER_VERSION` declaration in `build-signed-apk.yml`. That declaration stays the single source of truth, because the F-Droid metadata parses the same line.
 - The deploy job depends on the build job, so a failing build must never replace the published site.
 
-Shared Dart code must compile for Android, iOS, and the browser. Never import `dart:io` from `lib/**`; use `kIsWeb` with `defaultTargetPlatform`, or a conditional import, and keep `dart:js_interop`, `dart:ui_web`, and `package:web` behind the conditional import in `lib/dice/dice_web_view.dart`. `test/web/web_compilation_path_test.dart` enforces both directions.
+Shared Dart code must compile for Android, iOS, and the browser. Never import `dart:io` from `lib/**`; use `kIsWeb` with `defaultTargetPlatform`, or a conditional import. Keep `dart:js_interop`, `dart:ui_web`, and `package:web` out of `lib/**` unless they sit behind a conditional import. The dice use the same `polyhedral_dice` renderer on every platform, the browser included. `test/web/web_compilation_path_test.dart` enforces these rules.
 
 ## Release versioning
 

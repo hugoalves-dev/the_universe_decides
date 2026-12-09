@@ -17,8 +17,6 @@ import 'package:theuniversedecides/services/random_org_service.dart';
 import 'package:theuniversedecides/widgets/ritual_background.dart';
 
 void main() {
-  // The rebuilt dice screen embeds a real WebView; register an in-memory
-  // platform fake so app-level tests can build it without a native surface.
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   // The redesigned shell has always-on rune-ring animations; disabling

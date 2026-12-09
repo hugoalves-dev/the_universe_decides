@@ -53,13 +53,16 @@ The local fallback keeps decisions available when the external service cannot be
 - Riverpod
 - RANDOM.ORG HTTP integer interface
 - [polyhedral_dice](https://pub.dev/packages/polyhedral_dice) for the 3D dice
-  on Android and iOS (Rapier physics on a background isolate, rendered with
-  flutter_scene); the browser keeps the HTML renderer in `assets/dice/`
+  on every platform: Rapier physics (a background isolate on Android and iOS,
+  WebAssembly in short slices between frames on the web) rendered with
+  flutter_scene (WebGL2 in the browser)
 
-The native dice need Flutter 3.50 or newer and Flutter GPU, enabled with the
-`io.flutter.embedding.android.EnableFlutterGPU` manifest flag and the
-`FLTEnableFlutterGPU` Info.plist key. Where Flutter GPU is unavailable, the
-dice screen falls back to its static preview.
+The dice need Flutter 3.50 or newer. On Android and iOS they also need
+Flutter GPU, enabled with the `io.flutter.embedding.android.EnableFlutterGPU`
+manifest flag and the `FLTEnableFlutterGPU` Info.plist key. On the web, the
+Rapier WebAssembly module is fetched at runtime from flutter_scene_rapier's
+release host and checked against its SHA-256. Where 3D rendering is
+unavailable, the dice screen falls back to its static preview.
 
 Application identifier: `com.hugo.theuniversedecides`
 

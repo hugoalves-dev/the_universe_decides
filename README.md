@@ -232,8 +232,12 @@ Release procedure:
 
 The native dice depend on `flutter_scene_rapier`, whose build hook downloads a
 prebuilt Rapier library by default. F-Droid only accepts binaries built from
-source, so its metadata must export `FLUTTER_SCENE_RAPIER_BUILD_FROM_SOURCE=1`
-and provide a Rust toolchain with the Android targets before building.
+source, so its recipe installs Rust (the `rustup` srclib) with the ABI's
+Android target and deletes `flutter_scene_rapier`'s `native_binaries.json`
+from `.pub-cache` after `pub get`, which makes the hook compile the library
+with `cargo`. The documented `FLUTTER_SCENE_RAPIER_BUILD_FROM_SOURCE=1` does
+not work here: `flutter build` filters the environment that build hooks see.
+The recipe also needs JDK 21 and NDK r28c (`28.2.13676358`).
 
 Do not manually increment the build number or create a duplicate release tag. Documentation, tests, analysis configuration, and workflow-only pushes do not create an F-Droid release.
 

@@ -16,6 +16,9 @@ Widget buildDiceRenderer(DiceRendererController controller) {
   return _SceneDiceRenderer(controller: controller);
 }
 
+/// How the dice enter the arena: tossed in from the left edge, as if by hand.
+const diceThrow = DiceThrow.left;
+
 class _SceneDiceRenderer extends StatefulWidget {
   const _SceneDiceRenderer({required this.controller});
 
@@ -27,7 +30,7 @@ class _SceneDiceRenderer extends StatefulWidget {
 
 class _SceneDiceRendererState extends State<_SceneDiceRenderer>
     implements DiceRendererHost {
-  final _dice = DiceController();
+  final _dice = DiceController(launch: diceThrow);
   String? _requestId;
 
   @override

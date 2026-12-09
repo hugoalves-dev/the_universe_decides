@@ -590,10 +590,10 @@ packages:
     dependency: "direct main"
     description:
       name: polyhedral_dice
-      sha256: a1c514f0c945a5faf6552cd9a7c5554bda21ae352e615ef7c241c3b66cc811e3
+      sha256: "16a4527a125e849b4c3a3cba39e80e90c6935c61a436645f7b87b9cc232220aa"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.1"
+    version: "0.5.0"
   pool:
     dependency: transitive
     description:

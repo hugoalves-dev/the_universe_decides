@@ -1,11 +1,23 @@
+import 'package:flutter/foundation.dart';
+
 class DiceRollRequest {
-  static const maxAnimatedDice = 10;
+  /// Most dice the browser's HTML renderer animates; it pre-simulates on the
+  /// UI thread, so larger rolls show a preview.
+  static const webAnimationLimit = 10;
+
+  /// Dice shown by the static fallback when the renderer is unavailable.
+  static const staticPreviewLimit = 10;
+
+  /// The native renderer simulates off the UI thread and animates every die.
+  static const int? defaultAnimationLimit = kIsWeb ? webAnimationLimit : null;
+
   static final _termPattern = RegExp(r'([1-9]\d{0,4})d(100|20|12|10|8|6|4)');
 
   DiceRollRequest({
     required this.requestId,
     required this.notation,
     required List<int> results,
+    this.animationLimit = defaultAnimationLimit,
   }) : results = List.unmodifiable(results),
        _terms = _parseTerms(notation) {
     if (_terms.isEmpty ||
@@ -31,14 +43,22 @@ class DiceRollRequest {
   final String notation;
   final List<int> results;
   final List<_DiceTerm> _terms;
-  late final DiceAnimationSample animationSample = _buildAnimationSample();
+
+  /// Most dice the renderer animates, or null to animate every die.
+  final int? animationLimit;
+
+  late final DiceAnimationSample animationSample = _sample(animationLimit);
+
+  /// What the static fallback shows when the renderer cannot finish.
+  late final DiceAnimationSample staticPreviewSample = _sample(
+    staticPreviewLimit,
+  );
 
   int get totalDiceCount => results.length;
 
-  int get animationDiceCount =>
-      totalDiceCount > maxAnimatedDice ? maxAnimatedDice : totalDiceCount;
+  int get animationDiceCount => _countWithin(animationLimit);
 
-  bool get usesAnimationPreview => totalDiceCount > maxAnimatedDice;
+  bool get usesAnimationPreview => animationDiceCount < totalDiceCount;
 
   Map<String, Object> toJson() {
     final sample = animationSample;
@@ -49,8 +69,12 @@ class DiceRollRequest {
     };
   }
 
-  DiceAnimationSample _buildAnimationSample() {
-    if (!usesAnimationPreview) {
+  int _countWithin(int? limit) =>
+      limit == null || totalDiceCount <= limit ? totalDiceCount : limit;
+
+  DiceAnimationSample _sample(int? limit) {
+    final count = _countWithin(limit);
+    if (count == totalDiceCount) {
       return DiceAnimationSample(
         notation: notation,
         sides: [
@@ -59,7 +83,7 @@ class DiceRollRequest {
         results: results,
       );
     }
-    final allocations = _sampleAllocation();
+    final allocations = _sampleAllocation(count);
     final sampleNotation = <String>[];
     final sampleSides = <int>[];
     final sampleResults = <int>[];
@@ -82,9 +106,9 @@ class DiceRollRequest {
     );
   }
 
-  List<int> _sampleAllocation() {
+  List<int> _sampleAllocation(int count) {
     final allocations = [for (final term in _terms) term.count == 0 ? 0 : 1];
-    var remaining = animationDiceCount - allocations.fold(0, (a, b) => a + b);
+    var remaining = count - allocations.fold(0, (a, b) => a + b);
 
     while (remaining > 0) {
       var selectedIndex = -1;

@@ -34,6 +34,8 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
   static const _commonDiceCounts = [1, 2, 3, 4, 5];
   static const _maxDiceCount = 100;
   static const _animationTimeout = Duration(seconds: 12);
+  static const _baseAnimatedDice = 10;
+  static const _timeoutPerExtraDie = Duration(milliseconds: 100);
 
   late final DiceWebViewController _diceWebViewController;
   late final TextEditingController _customCountController;
@@ -111,7 +113,7 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
         setState(() => _skipRequestId = request.requestId);
       }
     });
-    _animationTimer = Timer(_animationTimeout, () async {
+    _animationTimer = Timer(_animationTimeoutFor(request), () async {
       if (!mounted ||
           ref.read(diceRollProvider).activeRequestId != request.requestId) {
         return;
@@ -130,6 +132,15 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
       unawaited(_diceWebViewController.recoverRenderer());
       _finishRollFromFlutter(request.requestId, rendererUnavailable: true);
     }
+  }
+
+  /// Large native rolls animate every die, so they get more time: up to
+  /// 20 s of playback plus the background simulation.
+  static Duration _animationTimeoutFor(DiceRollRequest request) {
+    final extraDice = request.animationDiceCount - _baseAnimatedDice;
+    return extraDice <= 0
+        ? _animationTimeout
+        : _animationTimeout + _timeoutPerExtraDie * extraDice;
   }
 
   void _finishRollFromFlutter(
@@ -641,7 +652,7 @@ class _DiceRollScreenState extends ConsumerState<DiceRollScreen>
     if (!state.animationUnavailable || request == null) {
       return const SizedBox.shrink();
     }
-    final sample = request.animationSample;
+    final sample = request.staticPreviewSample;
     return Positioned.fill(
       child: _DiceStaticAnimationPreview(
         results: sample.results,

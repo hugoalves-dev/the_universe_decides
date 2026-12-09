@@ -327,16 +327,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Total: $total'), findsOneWidget);
-      final previewBadge = find.byKey(const Key('dice-animation-preview'));
-      expect(previewBadge, findsOneWidget);
-      expect(find.text('Dice preview: 10 of 25'), findsOneWidget);
-      expect(
-        tester.getRect(previewBadge).bottom,
-        lessThanOrEqualTo(
-          tester.getRect(find.byKey(const Key('dice-arena'))).top,
-        ),
-        reason: 'the preview badge must not cover animated dice',
-      );
+      // The native renderer animates all 25 dice, so there is no preview.
+      expect(find.byKey(const Key('dice-animation-preview')), findsNothing);
       final expression = tester.widget<Text>(
         find.byKey(const Key('dice-expression')),
       );

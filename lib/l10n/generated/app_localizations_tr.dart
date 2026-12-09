@@ -383,11 +383,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get diceSkipAnimation => 'Animasyonu atla';
 
   @override
-  String dicePreviewCount(int shown, int total) {
-    return 'Zar önizlemesi: $shown zardan $total tanesi';
-  }
-
-  @override
   String get diceAnimationUnavailable =>
       '3D animasyonu kullanılamıyor. Statik önizleme gösteriliyor; tüm sonuçlar aşağıda.';
 

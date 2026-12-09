@@ -9,11 +9,7 @@ import 'package:theuniversedecides/screens/list_picker_screen.dart';
 import 'package:theuniversedecides/services/random_org_service.dart';
 import 'package:theuniversedecides/services/results_history_service.dart';
 
-import '../support/fake_webview_platform.dart';
-
 void main() {
-  setUp(FakeWebViewPlatform.register);
-
   testWidgets(
     'picking an item from the list writes a coin-style entry into the results history',
     (tester) async {

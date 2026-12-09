@@ -1,5 +1,7 @@
 class DiceRollRequest {
-  static const maxAnimatedDice = 10;
+  /// Dice shown by the static fallback when the renderer is unavailable.
+  static const staticPreviewLimit = 10;
+
   static final _termPattern = RegExp(r'([1-9]\d{0,4})d(100|20|12|10|8|6|4)');
 
   DiceRollRequest({
@@ -31,26 +33,22 @@ class DiceRollRequest {
   final String notation;
   final List<int> results;
   final List<_DiceTerm> _terms;
-  late final DiceAnimationSample animationSample = _buildAnimationSample();
+
+  /// Every die, animated by the renderer.
+  late final DiceAnimationSample animationSample = _sample(null);
+
+  /// What the static fallback shows when the renderer cannot finish.
+  late final DiceAnimationSample staticPreviewSample = _sample(
+    staticPreviewLimit,
+  );
 
   int get totalDiceCount => results.length;
 
-  int get animationDiceCount =>
-      totalDiceCount > maxAnimatedDice ? maxAnimatedDice : totalDiceCount;
-
-  bool get usesAnimationPreview => totalDiceCount > maxAnimatedDice;
-
-  Map<String, Object> toJson() {
-    final sample = animationSample;
-    return {
-      'requestId': requestId,
-      'notation': sample.notation,
-      'results': sample.results,
-    };
-  }
-
-  DiceAnimationSample _buildAnimationSample() {
-    if (!usesAnimationPreview) {
+  DiceAnimationSample _sample(int? limit) {
+    final count = limit == null || totalDiceCount <= limit
+        ? totalDiceCount
+        : limit;
+    if (count == totalDiceCount) {
       return DiceAnimationSample(
         notation: notation,
         sides: [
@@ -59,7 +57,7 @@ class DiceRollRequest {
         results: results,
       );
     }
-    final allocations = _sampleAllocation();
+    final allocations = _sampleAllocation(count);
     final sampleNotation = <String>[];
     final sampleSides = <int>[];
     final sampleResults = <int>[];
@@ -82,9 +80,9 @@ class DiceRollRequest {
     );
   }
 
-  List<int> _sampleAllocation() {
+  List<int> _sampleAllocation(int count) {
     final allocations = [for (final term in _terms) term.count == 0 ? 0 : 1];
-    var remaining = animationDiceCount - allocations.fold(0, (a, b) => a + b);
+    var remaining = count - allocations.fold(0, (a, b) => a + b);
 
     while (remaining > 0) {
       var selectedIndex = -1;

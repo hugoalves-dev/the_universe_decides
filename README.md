@@ -52,6 +52,17 @@ The local fallback keeps decisions available when the external service cannot be
 - Material 3
 - Riverpod
 - RANDOM.ORG HTTP integer interface
+- [polyhedral_dice](https://pub.dev/packages/polyhedral_dice) for the 3D dice
+  on every platform: Rapier physics (a background isolate on Android and iOS,
+  WebAssembly in short slices between frames on the web) rendered with
+  flutter_scene (WebGL2 in the browser)
+
+The dice need Flutter 3.50 or newer. On Android and iOS they also need
+Flutter GPU, enabled with the `io.flutter.embedding.android.EnableFlutterGPU`
+manifest flag and the `FLTEnableFlutterGPU` Info.plist key. On the web, the
+Rapier WebAssembly module is fetched at runtime from flutter_scene_rapier's
+release host and checked against its SHA-256. Where 3D rendering is
+unavailable, the dice screen falls back to its static preview.
 
 Application identifier: `com.hugo.theuniversedecides`
 
@@ -221,6 +232,15 @@ Release procedure:
 3. Wait for the `CI/CD` workflow to pass. It calculates the Android build number without changing `pubspec.yaml`, then creates a tag such as `v2.6.0+100130` on the validated source commit.
 4. F-Droid detects the new matching tag during its update cycle and builds the `fdroid` flavor from source. It does not install or redistribute the APK attached to the GitHub Release.
 5. Check the upstream F-Droid build status after its next update cycle.
+
+The native dice depend on `flutter_scene_rapier`, whose build hook downloads a
+prebuilt Rapier library by default. F-Droid only accepts binaries built from
+source, so its recipe installs Rust (the `rustup` srclib) with the ABI's
+Android target and deletes `flutter_scene_rapier`'s `native_binaries.json`
+from `.pub-cache` after `pub get`, which makes the hook compile the library
+with `cargo`. The documented `FLUTTER_SCENE_RAPIER_BUILD_FROM_SOURCE=1` does
+not work here: `flutter build` filters the environment that build hooks see.
+The recipe also needs JDK 21 and NDK r28c (`28.2.13676358`).
 
 Do not manually increment the build number or create a duplicate release tag. Documentation, tests, analysis configuration, and workflow-only pushes do not create an F-Droid release.
 

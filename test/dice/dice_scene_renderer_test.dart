@@ -3,8 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:theuniversedecides/dice/dice_bridge_message.dart';
 import 'package:theuniversedecides/dice/dice_roll_request.dart';
 import 'package:theuniversedecides/dice/dice_renderer.dart';
+import 'package:theuniversedecides/dice/dice_scene_renderer.dart';
 
 void main() {
+  test('dice are thrown in from the side', () {
+    expect(diceThrow.originX.abs(), 1);
+    expect(diceThrow.originZ, 0);
+  });
+
   testWidgets(
     'the native scene reports an unavailable renderer instead of hanging',
     (tester) async {
